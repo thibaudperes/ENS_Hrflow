@@ -1,5 +1,8 @@
 # HrFlow : recommander la prochaine offre d'emploi d'un candidat
 
+[![CI](https://github.com/thibaudperes/hrflow-recommandation/actions/workflows/ci.yml/badge.svg)](https://github.com/thibaudperes/hrflow-recommandation/actions/workflows/ci.yml)
+[![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 Système de recommandation par session, construit sur les données du
 [Challenge Data ENS × HrFlow.ai](https://challengedata.ens.fr/challenges/164) : un modèle hybride
 simple, une validation honnête, et une API conteneurisée, testée en local.
