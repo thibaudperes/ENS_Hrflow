@@ -1,0 +1,14 @@
+{
+  "n_sessions": 15882,
+  "part_cible_egale_premiere_offre_suivante": 0.6054,
+  "n_chaines": 6267,
+  "plus_longue_chaine": 14,
+  "markov_mrr_at_10": {
+    "decoupage_au_hasard": 0.0811,
+    "decoupage_par_chaine": 0.0793
+  },
+  "n_validation": {
+    "decoupage_au_hasard": 3177,
+    "decoupage_par_chaine": 3218
+  }
+}

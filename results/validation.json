@@ -1,0 +1,19 @@
+{
+  "decoupage": "par chaîne (GroupShuffleSplit, 20 % des chaînes, graine 42)",
+  "n_train": 12664,
+  "n_validation": 3218,
+  "mrr_at_10": {
+    "popularite": 0.0051,
+    "voisins": 0.0336,
+    "texte": 0.0162,
+    "markov": 0.0793,
+    "hybride": 0.0889
+  },
+  "accuracy_derniere_action": 0.8574,
+  "score_final": 0.3194,
+  "poids_hybride": {
+    "markov": 1,
+    "voisins": 0.5,
+    "texte": 0.5
+  }
+}

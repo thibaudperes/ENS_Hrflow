@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[oc]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# données du challenge (non redistribuables), et tout ce qui en est tiré
+data/
+submissions/
+notebooks/*.csv
+/models/
+
+# MLflow (suivi local)
+mlflow.db
+mlruns/
