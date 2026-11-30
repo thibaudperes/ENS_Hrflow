@@ -9,9 +9,14 @@ simple, une validation honnête, et une API conteneurisée, testée en local.
 
 ## Le problème
 
-Un candidat ouvre des offres d'emploi les unes après les autres : c'est une **session**.
-À partir de cette session, il faut prédire les **10 prochaines offres** qu'il va ouvrir, classées,
-et sa **prochaine action** (`view` ou `apply`). Score : 0,7 × MRR@10 + 0,3 × accuracy de l'action.
+Un candidat ouvre des offres d'emploi les unes après les autres :
+c'est une **session**. À partir de cette session, il faut deviner
+**la prochaine offre** qu'il ouvrira, en proposant une **liste de
+10 offres classées** (la bonne doit être le plus haut possible),
+ainsi que sa **prochaine action** (`view` ou `apply`).
+Score : 0,7 × MRR@10 (1 point si la bonne offre est 1re, 1/2 si
+elle est 2e…, 0 si elle est absente) + 0,3 × la part d'actions
+bien prédites.
 
 ## 3 résultats clés
 
