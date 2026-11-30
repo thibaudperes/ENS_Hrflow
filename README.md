@@ -1,196 +1,204 @@
-# HrFlow : deviner la prochaine offre d'emploi qu'un candidat va ouvrir
+# HrFlow : recommander la prochaine offre d'emploi
 
 [![CI](https://github.com/thibaudperes/hrflow-recommandation/actions/workflows/ci.yml/badge.svg)](https://github.com/thibaudperes/hrflow-recommandation/actions/workflows/ci.yml)
 [![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Projet construit sur les données du
+Sur une plateforme de recrutement, un candidat ouvre des offres les unes après les autres.
+L'objectif de ce projet est de deviner, à partir de cette navigation, quelle offre il va
+consulter ensuite et s'il va postuler. Les données viennent du
 [Challenge Data ENS × HrFlow.ai](https://challengedata.ens.fr/challenges/164).
 
-**En bref**
+Le modèle final obtient un score de 0,3194 en validation et classe la bonne offre environ
+17 fois mieux qu'une simple recommandation des offres populaires. La partie la plus intéressante
+du projet a été de repérer une fuite dans les données d'entraînement, qui aurait complètement
+faussé l'évaluation si je ne l'avais pas traitée. Le modèle est ensuite servi par une API FastAPI
+dans un conteneur Docker, avec des tests et une intégration continue.
 
-- Un **système de recommandation** : à partir des offres qu'un candidat vient de consulter, proposer
-  celles qu'il ouvrira ensuite.
-- Une **fuite de données** repérée dans le jeu d'entraînement, mesurée, puis écartée par une
-  validation adaptée.
-- Le modèle transformé en **service** : une API, une image Docker, des tests automatiques.
+Stack : Python, pandas, scikit-learn, FastAPI, Docker, pytest, GitHub Actions, MLflow.
 
----
+## Le problème
 
-## Le problème, sur un exemple
-
-Sur un site d'emploi, un candidat ouvre des offres les unes après les autres. Cette suite, c'est
-une **session**. Par exemple (numéros fictifs) :
+Une session ressemble à ça (identifiants fictifs) :
 
 ```
-offres ouvertes :  415   →   409   →   410
-actions        :  view      view      apply      (view = consulter, apply = postuler)
+offres consultées :  415   409   410
+actions           :  view  view  apply
 ```
 
-Deux questions :
+`view` veut dire que le candidat a seulement lu l'offre, `apply` qu'il a postulé. Pour chaque
+session, il faut rendre deux choses : une liste de 10 offres classées, dans laquelle doit
+figurer, le plus haut possible, l'offre que le candidat ouvrira ensuite, et sa prochaine action.
 
-1. **Quelle offre va-t-il ouvrir juste après ?** On ne doit pas donner une seule réponse, mais une
-   **liste de 10 offres, classées** de la plus probable à la moins probable.
-2. **Va-t-il seulement la consulter (`view`) ou postuler (`apply`) ?**
-
-## Comment on est noté
-
-**Pour la liste de 10 offres : le MRR@10.** On regarde à quel rang se trouve la bonne offre
-dans notre liste :
-
-| La bonne offre est… | Points |
-|---|---|
-| 1re de la liste | 1 |
-| 2e | 1/2 |
-| 3e | 1/3 |
-| … 10e | 1/10 |
-| absente de la liste | 0 |
-
-Le **MRR@10** est la moyenne de ces points sur toutes les sessions. Il vaut 1 si la bonne offre
-est toujours en tête, et 0 si elle n'est jamais dans la liste.
-
-**Pour l'action :** la part de bonnes réponses (*accuracy*).
-
-**Score final = 0,7 × MRR@10 + 0,3 × accuracy de l'action.**
-
-## Résultats
-
-Mesurés sur une validation de 3 218 sessions, jamais vues à l'entraînement
-(source : [`results/validation.json`](results/validation.json)).
-
-**Score final : 0,3194.**
-
-| Méthode | Ce qu'elle propose | MRR@10 |
-|---|---|---:|
-| Popularité | les 10 offres les plus consultées par tout le monde | 0,0051 |
-| Texte | les offres dont la description ressemble à celles de la session | 0,0162 |
-| Offres voisines | les offres dont le numéro est proche de la dernière ouverte | 0,0336 |
-| Markov | les offres que les autres candidats ont ouvertes juste après la dernière | 0,0793 |
-| **Hybride** | **les trois précédentes combinées** | **0,0889** |
-
-Pour l'action, **répéter la dernière action de la session** donne **85,74 %** de bonnes réponses.
-
-Un MRR@10 de 0,0889 paraît faible, mais il faut retrouver une offre précise parmi des milliers :
-l'hybride fait environ **17 fois mieux** que de proposer les offres les plus populaires.
-
----
-
-## Idée 1 : un piège dans les données
-
-En regardant les données, on remarque que **dans 60,5 % des sessions, l'offre à deviner est
-exactement la première offre de la session suivante**.
-
-L'explication : de longues navigations ont été **découpées en morceaux**, numérotés à la suite.
+La liste est notée avec le MRR@10. Si la bonne offre est en première position, la session
+rapporte 1 point ; en deuxième, 1/2 ; en troisième, 1/3, et ainsi de suite jusqu'à la dixième.
+Si elle n'est pas dans la liste, la session rapporte 0. On fait ensuite la moyenne sur toutes
+les sessions. L'action est notée avec l'accuracy, et le score final vaut :
 
 ```
-une même navigation :  415 → 409 → 410 → 388 → 377 → 371
-découpée en sessions :  [415, 409, 410]   [388, 377, 371]
-                                    ↑ à deviner : 388 = début de la session suivante
+score = 0,7 × MRR@10 + 0,3 × accuracy
 ```
 
-Les 15 882 sessions ne forment en réalité que **6 267 navigations** (jusqu'à 14 morceaux pour
-une seule).
+Les données comptent 15 882 sessions d'entraînement, 1 819 sessions de test et les descriptions
+de 21 917 offres.
 
-**Pourquoi c'est un problème :** si on mélange les sessions au hasard pour créer la validation,
-les morceaux d'une même navigation se retrouvent des deux côtés. Le modèle a alors déjà vu « la
-suite » pendant l'entraînement, et son score de validation est trop beau. Et dans la vraie vie, on
-ne connaît jamais la session suivante d'un candidat.
+## Démarche
 
-**La solution :** recoller les morceaux en **chaînes**, puis découper la validation **par chaîne**
-(`GroupShuffleSplit`) : une navigation est entièrement à l'entraînement, ou entièrement en
-validation. Le score obtenu est alors honnête.
-Les chiffres de la fuite sont dans [`results/fuite.json`](results/fuite.json).
+Tous les scores ci-dessous sont mesurés en validation par `scripts/evaluer.py` et enregistrés
+dans [`results/`](results/).
 
-## Idée 2 : trois juges, puis un vote
+### Une référence pour commencer
 
-Chaque méthode simple voit une partie de la vérité. On les fait travailler ensemble.
+Avant de modéliser quoi que ce soit, j'ai regardé ce que donne la solution la plus naïve :
+proposer à tout le monde les 10 offres les plus populaires. Le MRR@10 tombe à 0,0051, ce qui veut
+dire que la bonne offre se trouve dans la liste dans 5 % des sessions au mieux. C'est le score à
+battre.
 
-**Les trois juges :**
+### Une fuite dans les données
 
-- **Markov** regarde la dernière offre ouverte et compte, sur tout l'entraînement, vers quelles
-  offres les candidats sont allés juste après. Ces comptes sont rangés dans un dictionnaire de
-  dictionnaires : `{410: {388: 12, 377: 3}, …}`, c'est-à-dire « après 410, on est allé 12 fois
-  vers 388 et 3 fois vers 377 ».
-- **Offres voisines** : les candidats font souvent défiler la liste du site, donc la prochaine
-  offre a souvent un numéro proche de la dernière.
-- **Texte** : chaque description d'offre est transformée en vecteur (TF-IDF). On fait la moyenne
-  des offres de la session, en donnant plus de poids aux dernières, puis on cherche les offres les
-  plus ressemblantes. C'est le seul juge qui regarde le contenu des offres : il peut proposer une
-  offre que personne n'a encore ouverte, ce que Markov ne peut pas faire.
+En explorant les sessions, j'ai remarqué que dans 60,5 % des cas, l'offre à deviner était
+exactement la première offre de la session suivante. Les données contiennent en fait de longues
+navigations qui ont été coupées en plusieurs sessions numérotées à la suite :
 
-**Le vote :**
+```
+navigation d'origine :  415  409  410  388  377  371
+sessions fournies    :  [415, 409, 410]  [388, 377, 371]
+offre à deviner pour la 1re session : 388, le début de la 2e
+```
 
-1. Markov et Texte proposent chacun leurs 50 meilleures candidates, Offres voisines toutes les
-   offres à 50 numéros ou moins de la dernière ; on les réunit (en retirant les offres déjà vues
-   et celles absentes du catalogue) ;
-2. chaque juge donne une note à chaque candidate, divisée par sa note maximale (pour que les trois
-   notes soient entre 0 et 1) ;
-3. on additionne : **1 × Markov + 0,5 × voisines + 0,5 × texte** ;
-4. les 10 candidates avec le plus grand total forment la liste.
+Les 15 882 sessions d'entraînement ne correspondent donc qu'à 6 267 navigations, certaines
+coupées jusqu'en 14 morceaux.
 
-## Idée 3 : du modèle au service
+Le problème est double. D'abord, un modèle qui regarderait la session suivante atteindrait un
+MRR@10 d'au moins 0,605 sans avoir rien appris d'utile, puisqu'en production on ne connaît pas
+la suite de la navigation d'un candidat. Ensuite, si on découpe la validation au hasard, des
+morceaux d'une même navigation se retrouvent des deux côtés, et le score mesuré devient trop
+optimiste.
 
-Un modèle dans un notebook ne sert qu'à son auteur. Ici, il est utilisable par une autre
-application.
+J'ai donc reconstitué les navigations, que j'appelle des chaînes, et découpé la validation par
+chaîne avec `GroupShuffleSplit` : 12 664 sessions pour l'entraînement, 3 218 pour la validation,
+et aucune navigation partagée entre les deux. Le modèle n'utilise jamais la session suivante. Sur
+Markov, l'écart entre les deux découpages reste modeste (0,0811 au hasard contre 0,0793 par
+chaîne), mais au moins le score annoncé correspond à ce qu'on obtiendrait sur de nouvelles
+données. Le détail est dans [`results/fuite.json`](results/fuite.json).
 
-- **Une API** (FastAPI) : on lui envoie une session, elle renvoie la liste et l'action.
+### Trois signaux
 
-  ```
-  envoi   : {"job_ids": [415, 409, 410], "actions": ["view", "view", "apply"]}
-  réponse : {"job_ids": [10 offres recommandées], "action": "apply"}
-  ```
+J'ai ensuite construit trois modèles simples, chacun à partir d'une observation sur la façon dont
+les candidats naviguent.
 
-  Une entrée invalide (offre inconnue, listes de longueurs différentes) renvoie une erreur claire
-  (code 422) au lieu de faire planter le service. Chaque recommandation, et chaque rejet pour offre
-  inconnue, est noté dans un journal (logs JSON).
-- **Une image Docker** : le code et ses bibliothèques, aux versions exactes, dans une « boîte »
-  qui tourne à l'identique sur n'importe quelle machine. Le modèle entraîné n'est pas dans
-  l'image : il est branché au lancement, en lecture seule.
-- **Des tests automatiques** (pytest), sur des données inventées : ils vérifient par exemple que
-  la métrique est juste et que la liste ne propose jamais une offre déjà vue.
-- **L'intégration continue** (GitHub Actions) : à chaque envoi de code sur la branche `main` et à chaque
-  pull request, une machine
-  relance la vérification du style (ruff), les tests et la construction de l'image. Le badge vert
-  en haut de cette page en est le résultat.
-- **La détection de dérive** : chaque session est résumée en 7 nombres (longueur, part de
-  candidatures…), et un test statistique (Kolmogorov-Smirnov) vérifie que les nouvelles sessions
-  ressemblent à celles de l'entraînement. Si les candidats changent de comportement, on le voit.
+**Proximité des identifiants (0,0336).** Les candidats parcourent souvent les listes du site dans
+l'ordre, donc l'offre suivante a fréquemment un numéro proche de la dernière. Le modèle mesure sur
+l'entraînement quels écarts d'identifiant reviennent le plus souvent, et propose les offres
+situées à ces écarts.
+
+**Markov (0,0793).** Certains enchaînements reviennent d'un candidat à l'autre. Pour chaque offre,
+je compte vers quelles offres les candidats sont allés juste après, dans un dictionnaire de
+dictionnaires : `{410: {388: 12, 377: 3}}` signifie qu'après la 410, la 388 a été ouverte 12 fois
+et la 377 trois fois. Le modèle propose les successeurs les plus fréquents de la dernière offre de
+la session, et complète avec la proximité quand ces successeurs ne suffisent pas à remplir les 10 places.
+
+**Similarité textuelle (0,0162).** Chaque description d'offre devient un vecteur TF-IDF. Je calcule
+un profil de la session en moyennant les vecteurs de ses offres, avec plus de poids pour les
+dernières consultées, puis je cherche les offres les plus proches de ce profil. Seul, ce signal
+est faible, car les candidats suivent davantage l'ordre des listes que le contenu des offres.
+C'est pourtant le seul des trois qui regarde ce que contiennent les offres.
+
+### Le modèle hybride
+
+Aucun des trois ne suffit seul, alors je les combine :
+
+1. Chaque signal propose des candidates : les 50 meilleures selon Markov, les offres dont
+   l'identifiant est à 50 ou moins de la dernière, et les 50 plus proches par le texte. Je retire
+   celles déjà vues dans la session et celles qui n'existent pas dans le catalogue.
+2. Chaque candidate reçoit une note de chacun des trois signaux, divisée par la meilleure note de
+   ce signal pour que tout soit entre 0 et 1.
+3. Le score d'une candidate vaut `1 × Markov + 0,5 × proximité + 0,5 × texte`, et je garde les
+   10 meilleures.
+
+Le MRR@10 monte à 0,0889, mieux que chacun des signaux seuls et environ 17 fois la référence.
+
+![MRR@10 en validation](reports/figures/progression_mrr.png)
+
+### L'action
+
+Pour l'action, la règle la plus simple marche très bien : reprendre la dernière action de la
+session. Elle est juste dans 85,74 % des cas en validation.
+
+Score final : 0,7 × 0,0889 + 0,3 × 0,8574 = **0,3194**.
+
+## Mise en production
+
+Je voulais aussi que le modèle puisse être utilisé par une autre application, et pas seulement
+depuis un notebook.
+
+- L'API FastAPI expose `POST /recommend`, qui prend une session et renvoie les 10 offres et
+  l'action, et `GET /health` pour vérifier que le service tourne. La documentation interactive
+  est sur `/docs`.
+- Les entrées sont validées : une offre inconnue ou des listes de tailles différentes renvoient
+  une erreur 422 au lieu de faire planter le service. Chaque recommandation, et chaque rejet
+  pour offre inconnue, écrit une ligne de log en JSON.
+- L'image Docker contient le code et ses dépendances aux versions fixées par `uv.lock`, et tourne
+  avec un utilisateur non root. Le modèle entraîné n'est pas dans l'image : il est monté en
+  lecture seule au lancement.
+- Les tests `pytest` tournent sur des données inventées (métrique, découpage par chaîne, modèles,
+  API, dérive), puisque les vraies données ne peuvent pas être publiées.
+- À chaque push et à chaque pull request sur `main`, GitHub Actions lance ruff, les tests et la
+  construction de l'image. C'est ce qu'indique le badge en haut de la page.
+- Pour la dérive, chaque session est résumée par quelques indicateurs, et un test de
+  Kolmogorov-Smirnov compare les nouvelles sessions à celles de l'entraînement. Sur les sessions
+  de test, il ne détecte pas de changement de comportement, et 6,7 % des offres consultées
+  dans le test n'apparaissent jamais à l'entraînement.
+- Chaque évaluation est enregistrée dans MLflow, avec ses paramètres et ses scores.
+
+Un appel ressemble à ça :
+
+```
+POST /recommend
+{"job_ids": [415, 409, 410], "actions": ["view", "view", "apply"]}
+
+réponse : {"job_ids": [...10 offres...], "action": "apply"}
+```
 
 ```mermaid
 flowchart LR
-    data[(Données du challenge<br/>absentes du dépôt)] --> entrainer[scripts/entrainer.py]
+    data[(Données du challenge<br/>non publiées)] --> entrainer[scripts/entrainer.py]
     entrainer --> modele[Modèle entraîné]
-    modele -->|branché en lecture seule| api[Image Docker<br/>API FastAPI]
-    requete[Une session] --> api
+    modele -->|monté en lecture seule| api[Conteneur Docker<br/>API FastAPI]
+    requete[Session] --> api
     api --> reponse[10 offres + action]
-    api --> logs[Journal JSON]
-    code[Code et tests] --> ci[GitHub Actions<br/>ruff, pytest, image]
+    api --> logs[Logs JSON]
+    code[Code et tests] --> ci[GitHub Actions<br/>ruff, pytest, build Docker]
 ```
 
----
+## Limites
 
-## Le notebook pas à pas
+Ce que j'améliorerais avec plus de temps :
 
-[`notebooks/hrflow_pas_a_pas.ipynb`](notebooks/hrflow_pas_a_pas.ipynb) refait tout le projet comme
-un cours : pour chaque étape, le pourquoi, un petit exemple, puis le code commenté. C'est la
-meilleure porte d'entrée. Le code de `src/hrflow/` en reprend les fonctions et retrouve les mêmes
-scores. Les numéros d'offres des exemples sont fictifs, et les sorties qui montraient des données
-du challenge sont effacées.
+- Les poids 1 / 0,5 / 0,5 de l'hybride viennent d'une recherche sur grille faite lors d'un travail
+  antérieur, et n'ont pas été réajustés pour ce modèle. Refaire cette recherche en validation
+  serait la première chose à essayer.
+- Markov ne regarde que la dernière offre. Un modèle de séquence pourrait exploiter toute la
+  session.
+- La validation repose sur un seul découpage ; une validation croisée groupée donnerait des scores
+  plus stables.
+- L'API n'est pas déployée : elle a été testée en local, sans vrai trafic.
 
 ## Reproduire
 
-Les données ne sont pas fournies : après inscription au challenge, placer `x_train.csv`,
+Les données ne sont pas incluses. Après inscription au challenge, il faut placer `x_train.csv`,
 `y_train.csv`, `x_test.csv` et `job_listings.json` dans `data/raw/`.
 
 ```bash
 uv sync
-uv run python scripts/evaluer.py          # scores de validation → results/
-uv run python scripts/entrainer.py        # modèle final → models/modele.joblib
-uv run python scripts/soumettre.py        # prédictions du test → submissions/soumission.csv
-uv run python scripts/verifier_derive.py  # dérive entre sessions d'entraînement et de test
-uv run pytest                             # tests sur des données inventées
+uv run python scripts/evaluer.py          # scores de validation, dans results/
+uv run python scripts/entrainer.py        # modèle final, dans models/
+uv run python scripts/soumettre.py        # prédictions sur le test, dans submissions/
+uv run python scripts/verifier_derive.py  # comparaison entraînement / test
+uv run python scripts/figures.py          # figure du README
+uv run pytest
 ```
 
-L'API dans Docker (après `entrainer.py`) :
+Pour lancer l'API (après `entrainer.py`) :
 
 ```bash
 docker build -t hrflow-reco .
@@ -200,35 +208,26 @@ curl -X POST http://127.0.0.1:8080/recommend \
   -d '{"job_ids": [415, 409, 410], "actions": ["view", "view", "apply"]}'
 ```
 
-Documentation interactive de l'API : http://127.0.0.1:8080/docs.
-
-## Limites
-
-- Les poids du vote (1 ; 0,5 ; 0,5) ont été repris d'un travail antérieur : ils n'ont pas été
-  réajustés.
-- Markov ne regarde que la dernière offre ouverte, pas toute la session.
-- Le texte seul reste faible (0,0162) : les candidats suivent l'ordre de la liste du site plus que
-  le contenu des offres.
-- Une seule coupe de validation : les scores ont une part d'incertitude.
-- L'API et la détection de dérive tournent en local : elles n'ont jamais reçu de vrai trafic.
-
-## Arborescence
+## Organisation du dépôt
 
 ```
-notebooks/hrflow_pas_a_pas.ipynb       le projet pas à pas (porte d'entrée)
+notebooks/hrflow_analyse.ipynb    l'analyse complète, avec le code commenté
 src/hrflow/
-  donnees.py  metriques.py  chaines.py          données, métrique, fuite et découpages
-  simples.py  markov.py  texte.py  hybride.py   les juges et le vote
-  api.py  serve.py                              API FastAPI
+  donnees.py  metriques.py  chaines.py          données, métrique, chaînes et découpage
+  simples.py  markov.py  texte.py  hybride.py   modèles
+  api.py  serve.py                              API
   derive.py                                     détection de dérive
-scripts/   evaluer.py  entrainer.py  soumettre.py  verifier_derive.py
-results/   validation.json  fuite.json
-tests/     tests pytest, sur des données inventées
-Dockerfile  .github/workflows/ci.yml  pyproject.toml  uv.lock
+scripts/            évaluation, entraînement, soumission, dérive, figure
+results/            scores de validation et chiffres de la fuite
+reports/figures/    figure du README
+tests/              tests sur données inventées
 ```
 
-## Licence et données
+Le notebook reprend toute l'analyse pas à pas ; le package `src/hrflow/` contient les mêmes
+fonctions et retrouve les mêmes scores. Les identifiants utilisés dans les exemples sont fictifs,
+et les sorties qui affichaient des données du challenge ont été effacées.
 
-Code sous licence [MIT](LICENSE). Les données appartiennent à HrFlow.ai et aux organisateurs du
-Challenge Data ENS : elles ne sont pas incluses dans ce dépôt et ne sont pas couvertes par cette
-licence.
+## Licence
+
+Le code est sous licence MIT. Les données appartiennent à HrFlow.ai et aux organisateurs du
+Challenge Data ENS : elles ne sont pas dans ce dépôt et ne sont pas couvertes par cette licence.

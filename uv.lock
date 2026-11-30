@@ -1097,6 +1097,7 @@ dependencies = [
 dev = [
     { name = "httpx2" },
     { name = "ipykernel" },
+    { name = "matplotlib" },
     { name = "mlflow" },
     { name = "nbconvert" },
     { name = "pytest" },
@@ -1118,6 +1119,7 @@ requires-dist = [
 dev = [
     { name = "httpx2", specifier = ">=2.16.2" },
     { name = "ipykernel", specifier = ">=7.4.0" },
+    { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "mlflow", specifier = ">=3.17.2" },
     { name = "nbconvert", specifier = ">=7.17.2" },
     { name = "pytest", specifier = ">=9.1.1" },
