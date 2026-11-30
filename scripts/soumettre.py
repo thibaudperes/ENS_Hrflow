@@ -1,4 +1,4 @@
-"""La soumission : hybride entraîné sur tout le train, dernière action (notebook, section 9).
+"""La soumission : hybride entraîné sur tout le train, dernière action.
 
 Écrit submissions/soumission.csv (non versionné). La fuite des sessions coupées n'est pas utilisée.
 """

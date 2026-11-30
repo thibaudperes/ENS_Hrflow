@@ -1,4 +1,4 @@
-"""La fuite des sessions coupées, les chaînes et les découpages (notebook, sections 1.7, 3, 4)."""
+"""La fuite des sessions coupées, les chaînes et les découpages de validation."""
 
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
@@ -38,5 +38,4 @@ def decouper_par_chaine(x, y, chaines, test_size=0.2, seed=SEED):
 
 def decouper_au_hasard(x, y, seed=SEED):
     """20 % des sessions en validation, au hasard : coupe des navigations en deux."""
-    x_tr, x_val, y_tr, y_val = train_test_split(x, y, train_size=0.8, random_state=seed)
-    return x_tr, x_val, y_tr, y_val
+    return train_test_split(x, y, train_size=0.8, random_state=seed)

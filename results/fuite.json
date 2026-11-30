@@ -4,8 +4,8 @@
   "n_chaines": 6267,
   "plus_longue_chaine": 14,
   "markov_mrr_at_10": {
-    "decoupage_au_hasard": 0.0811,
-    "decoupage_par_chaine": 0.0793
+    "decoupage_au_hasard": 0.0806,
+    "decoupage_par_chaine": 0.079
   },
   "n_validation": {
     "decoupage_au_hasard": 3177,

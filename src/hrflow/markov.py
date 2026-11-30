@@ -1,4 +1,4 @@
-"""Le modèle de Markov : un dictionnaire de dictionnaires (notebook, section 5)."""
+"""Le modèle de Markov : un dictionnaire de dictionnaires."""
 
 import pandas as pd
 
@@ -14,11 +14,11 @@ def compter_transitions(x_tr: pd.DataFrame, y_tr: pd.DataFrame) -> dict:
             transitions[a][b] = transitions[a].get(b, 0) + 1
     # 2. La paire « dernière offre → cible », à cheval entre x_tr et y_tr
     for session, cible in zip(x_tr["job_ids"], y_tr["job_id"], strict=True):
-        last = session[-1]
+        derniere = session[-1]
         cible = int(cible)
-        if last not in transitions:
-            transitions[last] = {}
-        transitions[last][cible] = transitions[last].get(cible, 0) + 1
+        if derniere not in transitions:
+            transitions[derniere] = {}
+        transitions[derniere][cible] = transitions[derniere].get(cible, 0) + 1
     return transitions
 
 

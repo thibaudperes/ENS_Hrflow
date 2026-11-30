@@ -1,4 +1,4 @@
-"""Métriques du challenge (notebook, section 2)."""
+"""Les métriques du challenge."""
 
 import numpy as np
 
@@ -6,10 +6,10 @@ import numpy as np
 def mrr_at_10(recos, cibles):
     """Moyenne de 1 / rang de la cible dans les 10 premières recommandations (0 si absente)."""
     score = 0
-    for k in range(len(recos)):  # une liste de recommandations par session
-        for i in range(len(recos[k][:10])):  # sans jamais dépasser la 10e position
-            if recos[k][i] == cibles[k]:
-                score = score + 1 / (i + 1)
+    for liste, cible in zip(recos, cibles, strict=True):  # une liste de recommandations par session
+        top_10 = list(liste[:10])  # sans jamais dépasser la 10e position
+        if cible in top_10:
+            score = score + 1 / (top_10.index(cible) + 1)  # rang de la 1re apparition
     return score / len(recos)
 
 
@@ -25,5 +25,5 @@ def accuracy(pred, vrai):
 
 
 def score_final(mrr, acc):
-    # Correction : la première version écrivait « 0,3*acc », qui fabrique un tuple.
+    """Le score du challenge : 0,7 × MRR@10 + 0,3 × accuracy."""
     return 0.7 * mrr + 0.3 * acc

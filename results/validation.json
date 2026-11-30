@@ -6,7 +6,7 @@
     "popularite": 0.0051,
     "voisins": 0.0336,
     "texte": 0.0162,
-    "markov": 0.0793,
+    "markov": 0.079,
     "hybride": 0.0889
   },
   "hit_at_10": {

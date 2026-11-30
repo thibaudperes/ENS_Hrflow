@@ -24,6 +24,11 @@ def test_successeurs_tries_et_offre_inconnue():
     assert successeurs(transitions, 99) == []
 
 
+def test_offre_inconnue_comblee_par_les_voisines():
+    modele = {"transitions": compter_transitions(X, Y), "top_ecarts": [-1, 1, -2, 2]}
+    assert recos_markov([99], modele) == [98, 100, 97, 101]
+
+
 def test_recos_markov_sans_offres_vues():
     modele = {"transitions": compter_transitions(X, Y), "top_ecarts": [-1, 1, -2, 2]}
     recos = recos_markov([1, 2], modele)

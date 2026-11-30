@@ -31,10 +31,18 @@ def test_notes_normalisees_entre_0_et_1():
         assert x.min() >= 0 and np.isclose(x.max(), 1)
 
 
+def test_voisins_aux_ecarts_les_plus_frequents():
+    # Sans l'offre 40 dans le catalogue, la session [40] n'a ni texte ni successeur :
+    # la présélection ne contient que les offres situées aux écarts vus à l'entraînement.
+    catalogue = {k: v for k, v in OFFRES.items() if k != "40"}
+    modele = entrainer(X, Y, catalogue)  # écarts vus : +1 (3 fois), −2 (1 fois)
+    assert candidats_hybride([40], modele) == {41, 38}
+
+
 def test_jamais_d_offre_hors_catalogue():
     modele = entrainer(X, Y, OFFRES)  # catalogue : offres 0 à 79
-    # Près des bords, der−50 et der+50 tombent sur des numéros sans offre (négatifs, ≥ 80).
-    for session in ([1, 2], [77, 78]):
+    # Près des bords, der − 2 et der + 1 tombent sur des numéros sans offre (−1, 80).
+    for session in ([2, 1], [78, 79]):
         candidats = candidats_hybride(session, modele)
         assert candidats <= set(range(80))
         recos = recos_hybride(session, modele)
@@ -44,4 +52,5 @@ def test_jamais_d_offre_hors_catalogue():
 def test_session_hors_catalogue():
     modele = entrainer(X, Y, OFFRES)
     # Aucune offre du catalogue autour de 500 : liste vide, sans erreur ni nan.
+    # (Session d'une seule offre, inconnue du modèle et sans texte.)
     assert recos_hybride([500], modele) == []

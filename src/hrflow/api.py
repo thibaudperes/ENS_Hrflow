@@ -6,7 +6,6 @@ relire et à filtrer (par exemple avec `docker logs`).
 
 import json
 import os
-import sys
 import time
 from pathlib import Path
 from typing import Literal
@@ -23,7 +22,7 @@ MODELS = Path(__file__).resolve().parents[2] / "models"
 
 def log_event(event: str, **champs) -> None:
     """Une ligne JSON par événement sur la sortie standard (un log structuré)."""
-    print(json.dumps({"severity": "INFO", "message": event, **champs}), file=sys.stdout, flush=True)
+    print(json.dumps({"severity": "INFO", "message": event, **champs}), flush=True)
 
 
 class Session(BaseModel):

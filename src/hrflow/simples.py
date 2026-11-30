@@ -1,4 +1,4 @@
-"""Modèles simples : popularité, offres voisines, dernière action (notebook, sections 3, 4.3, 8)."""
+"""Modèles simples : popularité, offres voisines, dernière action."""
 
 import pandas as pd
 
@@ -13,6 +13,7 @@ def classement_popularite(x_tr: pd.DataFrame) -> list[int]:
 
 
 def recos_popularite(session, classement):
+    """Les 10 offres les plus cliquées, sans celles de la session."""
     return [k for k in classement if k not in session][:10]
 
 
@@ -32,9 +33,11 @@ def plus_frequents(ecart: pd.Series, n: int = 30) -> list[int]:
 
 
 def recos_voisins(session, top_ecarts):
+    """Les offres situées aux écarts les plus fréquents de la dernière, sans celles déjà vues."""
     der = session[-1]
-    return [der + k for k in top_ecarts if der + k not in session][:10]
+    return [der + e for e in top_ecarts if der + e not in session][:10]
 
 
 def derniere_action(actions):
+    """La prochaine action prédite : la dernière action de la session."""
     return actions[-1]

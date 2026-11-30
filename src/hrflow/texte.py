@@ -1,4 +1,4 @@
-"""Le texte des offres : TF-IDF et profil pondéré de la session (notebook, section 6)."""
+"""Le texte des offres : TF-IDF et profil pondéré de la session."""
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -18,8 +18,7 @@ def profil(session, modele):
     """Moyenne des vecteurs des offres de la session, avec des poids 1, 2, 3… vers la fin."""
     id_vers_ligne = modele["id_vers_ligne"]
     lignes = [id_vers_ligne[o] for o in session if o in id_vers_ligne]
-    # Correction (sécurité) : sans aucune offre avec un texte, poids.sum() vaudrait 0.
-    if not lignes:
+    if not lignes:  # aucune offre de la session n'a de texte : pas de profil
         return None
     poids = np.arange(1, len(lignes) + 1)
     return np.asarray((poids @ modele["M"][lignes]) / poids.sum()).ravel()

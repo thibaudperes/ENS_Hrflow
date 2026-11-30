@@ -9,7 +9,13 @@ from pathlib import Path
 
 import mlflow
 
-from hrflow.chaines import decouper_au_hasard, decouper_par_chaine, numeroter_chaines, part_fuite
+from hrflow.chaines import (
+    SEED,
+    decouper_au_hasard,
+    decouper_par_chaine,
+    numeroter_chaines,
+    part_fuite,
+)
 from hrflow.donnees import charger
 from hrflow.hybride import WM, WT, WV, entrainer, recos_hybride
 from hrflow.markov import compter_transitions, recos_markov
@@ -72,7 +78,7 @@ def main() -> None:
     ecrire(
         "validation.json",
         {
-            "decoupage": "par chaîne (GroupShuffleSplit, 20 % des chaînes, graine 42)",
+            "decoupage": f"par chaîne (GroupShuffleSplit, 20 % des chaînes, graine {SEED})",
             "n_train": len(x_tr),
             "n_validation": len(x_val),
             "mrr_at_10": {nom: round(v, 4) for nom, v in mrr.items()},
@@ -104,7 +110,7 @@ def main() -> None:
     mlflow.set_experiment("hrflow")
     with mlflow.start_run(run_name="evaluer"):
         mlflow.log_params(
-            {"decoupage": "par_chaine", "graine": 42, "n_train": len(x_tr), "n_val": len(x_val)}
+            {"decoupage": "par_chaine", "graine": SEED, "n_train": len(x_tr), "n_val": len(x_val)}
         )
         mlflow.log_params({"poids_markov": WM, "poids_voisins": WV, "poids_texte": WT})
         mlflow.log_metrics({f"mrr_{nom}": v for nom, v in mrr.items()})

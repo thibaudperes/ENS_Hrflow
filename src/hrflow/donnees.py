@@ -1,4 +1,4 @@
-"""Lecture des fichiers du challenge (notebook, sections 1.2 à 1.5 et 9.1)."""
+"""Lecture des fichiers du challenge."""
 
 import json
 from ast import literal_eval
