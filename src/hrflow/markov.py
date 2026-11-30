@@ -32,7 +32,15 @@ def successeurs(transitions, offre):
 
 
 def recos_markov(session, modele):
-    """Les successeurs de la dernière offre, puis les offres voisines pour combler."""
+    """Les successeurs de la dernière offre, puis les offres voisines pour combler.
+
+    Sans doublon, sans offre déjà vue, et seulement des offres du catalogue.
+    """
     der = session[-1]
     candidats = successeurs(modele["transitions"], der) + [der + e for e in modele["top_ecarts"]]
-    return [k for k in candidats if k not in session][:10]
+    catalogue = set(modele["ids_offres"])
+    recos = []
+    for k in candidats:
+        if k in catalogue and k not in session and k not in recos:
+            recos.append(k)
+    return recos[:10]

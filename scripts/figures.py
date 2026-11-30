@@ -17,11 +17,11 @@ FIGURE = RACINE / "reports" / "figures" / "progression_mrr.png"
 
 # Clé dans validation.json → libellé affiché, dans l'ordre de la figure (de haut en bas).
 MODELES = {
-    "popularite": "Popularité",
-    "texte": "Similarité textuelle",
-    "voisins": "Proximité des identifiants",
+    "popularite": "Offres populaires",
+    "texte": "TF-IDF",
+    "voisins": "Écarts de numéros",
     "markov": "Markov",
-    "hybride": "Hybride",
+    "hybride": "Combinaison des trois",
 }
 GRIS, ACCENT = "#9aa5b1", "#d9480f"
 
@@ -39,7 +39,7 @@ def main() -> None:
     fig, ax = plt.subplots(figsize=(8, 3.6), facecolor="white")
     ax.set_facecolor("white")
     barres = ax.barh(libelles, valeurs, color=couleurs)
-    ax.invert_yaxis()  # Popularité en haut, Hybride en bas
+    ax.invert_yaxis()  # Offres populaires en haut, Combinaison des trois en bas
     for barre, valeur in zip(barres, valeurs, strict=True):
         ax.text(
             barre.get_width() + max(valeurs) * 0.01,

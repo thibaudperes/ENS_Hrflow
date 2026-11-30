@@ -6,14 +6,14 @@
     "popularite": 0.0051,
     "voisins": 0.0336,
     "texte": 0.0162,
-    "markov": 0.079,
+    "markov": 0.0803,
     "hybride": 0.0889
   },
   "hit_at_10": {
     "popularite": 0.014,
     "voisins": 0.0628,
     "texte": 0.0339,
-    "markov": 0.152,
+    "markov": 0.1526,
     "hybride": 0.1694
   },
   "accuracy_derniere_action": 0.8574,

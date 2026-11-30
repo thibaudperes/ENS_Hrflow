@@ -71,6 +71,7 @@ def main() -> None:
     modele_h = {
         "transitions": compter_transitions(xh_tr, yh_tr),
         "top_ecarts": plus_frequents(calculer_ecarts(xh_tr, yh_tr)),
+        "ids_offres": modele["ids_offres"],
     }
     recos_h = [recos_markov(s, modele_h) for s in xh_val["job_ids"]]
     markov_hasard = mrr_at_10(recos_h, list(yh_val["job_id"]))

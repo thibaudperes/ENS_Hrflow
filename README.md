@@ -205,10 +205,10 @@ Ce type de modèle porte un nom : un modèle de Markov. Son principe est que la 
 ne dépend que de la dernière consultée. Ça correspond bien au problème, puisque les envies
 d'un candidat changent en cours de session.
 
-MRR@10 : 0,0793. C'est le signal le plus fort des trois.
+MRR@10 : 0,0803. C'est le signal le plus fort des trois.
 
 J'en ai profité pour vérifier l'effet de l'étape 2. Avec une validation tirée au hasard, ce
-même modèle affiche 0,0811. L'écart est faible, mais il va bien dans le sens attendu : le
+même modèle affiche 0,0817. L'écart est faible, mais il va bien dans le sens attendu : le
 découpage au hasard est un peu trop optimiste.
 
 ### 6. Troisième signal : le texte des offres
@@ -293,7 +293,7 @@ Scores mesurés sur les 3 218 sessions de validation
 | Offres populaires (référence) | 0,0051 | 1,4 % |
 | Texte des offres (TF-IDF) | 0,0162 | 3,4 % |
 | Écarts de numéros | 0,0336 | 6,3 % |
-| Enchaînements (Markov) | 0,0793 | 15,2 % |
+| Enchaînements (Markov) | 0,0803 | 15,3 % |
 | **Combinaison des trois** | **0,0889** | **16,9 %** |
 
 ![MRR@10 en validation](reports/figures/progression_mrr.png)
@@ -348,6 +348,12 @@ consultées n'apparaissent jamais dans l'entraînement.
 **Le suivi des expériences.** Chaque évaluation est enregistrée avec MLflow, avec ses réglages
 et ses scores. Ça permet de comparer deux versions du modèle sans se fier à sa mémoire.
 
+## Le notebook
+
+Toute la démarche est détaillée dans
+[`notebooks/hrflow_analyse.ipynb`](notebooks/hrflow_analyse.ipynb), avec le code et les
+résultats de chaque étape. Il se lit directement sur GitHub, sans rien installer.
+
 ## Limites
 
 - Les poids 1 / 0,5 / 0,5 viennent d'une recherche faite plus tôt dans le projet. Je ne les
@@ -357,3 +363,5 @@ et ses scores. Ça permet de comparer deux versions du modèle sans se fier à s
 - Je n'ai qu'un seul découpage de validation. En répéter plusieurs donnerait des scores plus
   stables.
 - L'API n'est pas déployée. Je l'ai testée sur ma machine, sans vrai trafic.
+- Les données appartiennent à HrFlow.ai et au Challenge Data ENS : elles ne sont pas incluses
+  dans ce dépôt.
