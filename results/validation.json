@@ -9,6 +9,13 @@
     "markov": 0.0793,
     "hybride": 0.0889
   },
+  "hit_at_10": {
+    "popularite": 0.014,
+    "voisins": 0.0628,
+    "texte": 0.0339,
+    "markov": 0.152,
+    "hybride": 0.1694
+  },
   "accuracy_derniere_action": 0.8574,
   "score_final": 0.3194,
   "poids_hybride": {

@@ -13,7 +13,7 @@ from hrflow.chaines import decouper_au_hasard, decouper_par_chaine, numeroter_ch
 from hrflow.donnees import charger
 from hrflow.hybride import WM, WT, WV, entrainer, recos_hybride
 from hrflow.markov import compter_transitions, recos_markov
-from hrflow.metriques import accuracy, mrr_at_10, score_final
+from hrflow.metriques import accuracy, hit_at_10, mrr_at_10, score_final
 from hrflow.simples import (
     calculer_ecarts,
     classement_popularite,
@@ -56,6 +56,7 @@ def main() -> None:
         "hybride": [recos_hybride(s, modele) for s in sessions],
     }
     mrr = {nom: mrr_at_10(r, cibles) for nom, r in recos.items()}
+    hit = {nom: hit_at_10(r, cibles) for nom, r in recos.items()}
     acc = float(accuracy([derniere_action(a) for a in x_val["actions"]], y_val["action"]))
     score = score_final(mrr["hybride"], acc)
 
@@ -75,6 +76,7 @@ def main() -> None:
             "n_train": len(x_tr),
             "n_validation": len(x_val),
             "mrr_at_10": {nom: round(v, 4) for nom, v in mrr.items()},
+            "hit_at_10": {nom: round(v, 4) for nom, v in hit.items()},
             "accuracy_derniere_action": round(acc, 4),
             "score_final": round(score, 4),
             "poids_hybride": {"markov": WM, "voisins": WV, "texte": WT},
@@ -106,13 +108,14 @@ def main() -> None:
         )
         mlflow.log_params({"poids_markov": WM, "poids_voisins": WV, "poids_texte": WT})
         mlflow.log_metrics({f"mrr_{nom}": v for nom, v in mrr.items()})
+        mlflow.log_metrics({f"hit_{nom}": v for nom, v in hit.items()})
         mlflow.log_metrics(
             {"accuracy": acc, "score_final": score, "mrr_markov_hasard": markov_hasard}
         )
 
     print(f"validation par chaîne : {len(x_tr)} sessions en train, {len(x_val)} en validation")
     for nom, v in mrr.items():
-        print(f"  MRR@10 {nom:<11} {v:.4f}")
+        print(f"  MRR@10 {nom:<11} {v:.4f}   hit@10 {hit[nom]:.4f}")
     print(f"  accuracy (dernière action) {acc:.4f}")
     print(f"  score final {score:.4f}")
     print(f"Markov : {markov_hasard:.4f} au hasard, {mrr['markov']:.4f} par chaîne")

@@ -13,6 +13,12 @@ def mrr_at_10(recos, cibles):
     return score / len(recos)
 
 
+def hit_at_10(recos, cibles):
+    """Part des sessions dont la cible est dans les 10 premières recommandations."""
+    touches = [cible in liste[:10] for liste, cible in zip(recos, cibles, strict=True)]
+    return sum(touches) / len(recos)
+
+
 def accuracy(pred, vrai):
     """Part des actions bien devinées ; numpy compare élément par élément."""
     return (np.array(pred) == np.array(vrai)).mean()

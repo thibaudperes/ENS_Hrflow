@@ -1,6 +1,6 @@
 import pytest
 
-from hrflow.metriques import accuracy, mrr_at_10, score_final
+from hrflow.metriques import accuracy, hit_at_10, mrr_at_10, score_final
 
 
 def test_exemple_du_cours():
@@ -13,6 +13,11 @@ def test_cible_en_10e_position():
 
 def test_cible_en_11e_position_compte_zero():
     assert mrr_at_10([[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 84]], [84]) == 0
+
+
+def test_hit_at_10_ignore_le_rang_mais_pas_la_11e_position():
+    recos = [[84, 12, 7], [5, 241, 9], [1, 2, 3], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 84]]
+    assert hit_at_10(recos, [84, 241, 303, 84]) == 0.5
 
 
 def test_accuracy_compare_element_par_element():
