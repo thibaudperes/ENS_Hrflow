@@ -1,12 +1,116 @@
-# HrFlow : recommander la prochaine offre d'emploi
+# HrFlow : Recommandation d'Emploi Basée sur le Comportement avec Apprentissage Machine en Ligne et Filtrage Collaboratif
 
 [![CI](https://github.com/thibaudperes/hrflow-recommandation/actions/workflows/ci.yml/badge.svg)](https://github.com/thibaudperes/hrflow-recommandation/actions/workflows/ci.yml)
 [![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Un candidat consulte des offres d'emploi sur une plateforme. À partir de ces offres, je cherche
-à deviner la prochaine qu'il va ouvrir. Et s'il va postuler.
+## Contexte
 
-Les données viennent du [Challenge Data ENS × HrFlow.ai](https://challengedata.ens.fr/challenges/164).
+Quand un candidat arrive sur un jobboard sans compte, le site ne sait rien de lui. Beaucoup
+de plateformes demandent alors un CV ou un formulaire, mais une partie des candidats
+abandonne avant même d'avoir vu une offre.
+
+L'idée du challenge est de faire comme YouTube ou Amazon : recommander uniquement à partir
+de la navigation. Les offres qu'un candidat ouvre, et celles auxquelles il postule, en disent
+déjà beaucoup sur ce qu'il cherche, sans qu'il ait besoin de se connecter.
+
+La difficulté, c'est que les préférences changent pendant la session. Un candidat peut
+commencer par un type de poste, puis partir vers autre chose après quelques offres. Il faut
+donc suivre ce qui l'intéresse maintenant, pas seulement au début de sa navigation. C'est
+pour ça que mon modèle s'appuie surtout sur les dernières offres consultées.
+
+## Objectif et évaluation
+
+Pour chaque session, il faut prédire deux choses à partir des offres déjà consultées :
+
+1. les 10 offres que le candidat a le plus de chances d'ouvrir ensuite, classées ;
+2. sa prochaine action : `view` (il lit l'offre) ou `apply` (il postule).
+
+Aucune information sur le profil n'est disponible (CV, compétences, formation) :
+seulement la suite des offres et des actions.
+
+La liste de 10 offres est notée avec le **MRR@10**. Si la bonne offre est 1re, la session
+rapporte 1 point ; 2e, 1/2 ; 3e, 1/3 ; et ainsi de suite jusqu'à la 10e. Si elle n'est pas
+dans la liste, 0. On fait ensuite la moyenne sur toutes les sessions.
+
+L'action est notée avec l'**accuracy** (la part de bonnes réponses).
+
+    score = 0,7 × MRR@10 + 0,3 × accuracy
+
+Le challenge suggère des approches d'online learning ou de bandits, pour suivre les
+préférences qui changent. J'ai préféré des modèles plus simples (transitions de Markov,
+proximité, similarité de texte), plus faciles à valider et à expliquer, qui s'appuient
+surtout sur les dernières offres consultées.
+
+## Données
+
+Le challenge fournit deux types de données : le texte des offres d'emploi, et l'historique
+de navigation des candidats sur le jobboard.
+
+### Les offres : `job_listings.json`
+
+Un dictionnaire qui associe à chaque identifiant d'offre son texte de description :
+
+    {"84": "Data Analyst H/F – CDI – Lyon. Nous recherchons…", …}
+
+Ces textes sont volontairement imparfaits, comme sur un vrai site : fautes de frappe, mise
+en forme irrégulière, informations manquantes. Le jeu en contient 21 917.
+
+### Les sessions : `x_train.csv` et `x_test.csv`
+
+Une ligne par session de recherche :
+
+| Colonne | Contenu |
+|---|---|
+| `session_id` | identifiant de la session |
+| `job_ids` | la suite des offres ouvertes, dans l'ordre |
+| `actions` | l'action sur chaque offre : `view` (le candidat a lu l'offre) ou `apply` (il a postulé) |
+
+Exemple (numéros fictifs) :
+
+| session_id | job_ids | actions |
+|---|---|---|
+| 1024 | [415, 409, 410] | [view, view, apply] |
+
+Les deux listes ont toujours la même longueur : la k-ième action porte sur la k-ième offre.
+
+### La cible : `y_train.csv`
+
+Pour chaque session d'entraînement, ce que le candidat a fait juste après :
+
+| Colonne | Contenu |
+|---|---|
+| `session_id` | identifiant de la session (même ordre que `x_train`) |
+| `job_id` | l'offre ouverte ensuite |
+| `action` | l'action sur cette offre : `view` ou `apply` |
+
+Pour le test, cette cible est cachée : c'est ce qu'il faut prédire.
+
+### Le format de sortie
+
+Une ligne par session de test, avec trois colonnes : `session_id`, `job_id` (la liste des
+10 offres recommandées, de la plus probable à la moins probable) et `action` (la prochaine
+action prédite).
+
+### Quelques chiffres
+
+- 15 882 sessions d'entraînement et 1 819 sessions de test
+- 21 917 offres d'emploi différentes
+- environ 10 000 navigations d'origine au total, entraînement et test confondus
+
+### Ce que précise l'énoncé
+
+- **Les longues navigations ont été coupées** en plusieurs sessions plus courtes, sans
+  chevauchement entre elles. Une même personne peut donc apparaître dans plusieurs
+  sessions à la suite.
+- **L'entraînement et le test sont séparés par navigation** : aucune session du test
+  n'appartient à une navigation présente dans l'entraînement.
+- **Les offres ne sont pas consultées de façon équilibrée** : certaines reviennent beaucoup
+  plus souvent que d'autres.
+
+Chacun de ces trois points a une conséquence sur la méthode :
+- la découpe des navigations crée une fuite (section suivante) ;
+- la séparation entre entraînement et test impose de valider par navigation entière ;
+- le déséquilibre fait de la recommandation par popularité une première référence naturelle.
 
 Le modèle final obtient 0,3194 en validation. Il classe la bonne offre environ 17 fois mieux
 qu'une recommandation par popularité.
