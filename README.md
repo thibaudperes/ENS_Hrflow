@@ -72,10 +72,6 @@ Pour l'action, **répéter la dernière action de la session** donne **85,74 %**
 Un MRR@10 de 0,0889 paraît faible, mais il faut retrouver une offre précise parmi des milliers :
 l'hybride fait environ **17 fois mieux** que de proposer les offres les plus populaires.
 
-Une première version de ce projet (avec une mise à jour du modèle en continu) a obtenu **0,3269**
-sur le test public du challenge, **11e sur 70**. Sa validation avait prévu 0,3228, soit le bon
-score à 0,005 près. La version de ce dépôt n'a pas été soumise.
-
 ---
 
 ## Idée 1 : un piège dans les données
@@ -101,8 +97,7 @@ ne connaît jamais la session suivante d'un candidat.
 
 **La solution :** recoller les morceaux en **chaînes**, puis découper la validation **par chaîne**
 (`GroupShuffleSplit`) : une navigation est entièrement à l'entraînement, ou entièrement en
-validation. Le score obtenu est alors honnête, comme l'a confirmé le test public pour la première
-version (0,005 d'écart).
+validation. Le score obtenu est alors honnête.
 Les chiffres de la fuite sont dans [`results/fuite.json`](results/fuite.json).
 
 ## Idée 2 : trois juges, puis un vote
@@ -209,7 +204,7 @@ Documentation interactive de l'API : http://127.0.0.1:8080/docs.
 
 ## Limites
 
-- Les poids du vote (1 ; 0,5 ; 0,5) viennent de la première version du projet : ils n'ont pas été
+- Les poids du vote (1 ; 0,5 ; 0,5) ont été repris d'un travail antérieur : ils n'ont pas été
   réajustés.
 - Markov ne regarde que la dernière offre ouverte, pas toute la session.
 - Le texte seul reste faible (0,0162) : les candidats suivent l'ordre de la liste du site plus que
