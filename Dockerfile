@@ -1,25 +1,20 @@
 FROM python:3.12-slim
 
-RUN pip install --no-cache-dir uv
-
 WORKDIR /app
 
-# Couche 1 : les dépendances seules, verrouillées par uv.lock (gardée en cache tant qu'elles ne
-# changent pas).
-COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+# Les bibliothèques d'abord : cette couche reste en cache tant que requirements.txt ne change pas
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Couche 2 : le code du projet.
-COPY src/ src/
-RUN uv sync --frozen --no-dev
+# Puis le code du service
+COPY hrflow/ hrflow/
 
-# Un utilisateur sans droits d'administration : le service n'a besoin que de lire.
+# Un utilisateur sans droits d'administration : le service n'a besoin que de lire
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 USER app
 
-# Le modèle n'est pas dans l'image : il est monté en lecture seule sur /models.
-ENV PATH="/app/.venv/bin:$PATH"
+# Le modèle n'est pas dans l'image : il est monté au lancement, en lecture seule, sur /models
 ENV MODELE_PATH=/models/modele.joblib
 
 EXPOSE 8080
-CMD ["uvicorn", "hrflow.serve:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "hrflow.api:app", "--host", "0.0.0.0", "--port", "8080"]
