@@ -106,7 +106,7 @@ def markov(x_val, transitions, top_ecarts, offres):
     for session in x_val["job_ids"]:
         der = session[-1]
         candidats = successeurs(transitions, der) + [der + e for e in top_ecarts]
-        # Correction : sans doublon (un successeur peut aussi être un voisin) et seulement des offres du catalogue (un voisin peut ne pas exister).
+        # sans doublon (un successeur peut aussi être un voisin), et seulement des offres du catalogue (un voisin peut ne pas exister)
         liste = []
         for k in candidats:
             if k not in session and k not in liste and str(k) in offres:
@@ -130,7 +130,7 @@ def vectoriser(offres):
 def recos_texte(session, M, ids_offres, id_vers_ligne, n=10):
     """Les n offres dont le texte est le plus proche du profil de la session."""
     lignes = [id_vers_ligne[o] for o in session if o in id_vers_ligne]
-    # Correction : si aucune offre de la session n'a de texte, il n'y a pas de profil (sinon division par 0).
+    # si aucune offre de la session n'a de texte, il n'y a pas de profil (sinon division par 0)
     if len(lignes) == 0:
         return []
     poids = np.arange(1, len(lignes) + 1)
@@ -145,10 +145,10 @@ def candidats_hybride(session, transitions, ecart, M, ids_offres, id_vers_ligne)
     """Les offres proposées par Markov, les écarts et le texte, sans doublon ni offre vue."""
     der = session[-1]
     A = set(successeurs(transitions, der)[:50])
-    # Correction : les offres aux 50 écarts les plus fréquents, au lieu de der-50 à der+50, comme le modèle des voisins.
+    # les offres aux 50 écarts les plus fréquents, comme pour le modèle des voisins
     B = set(der + e for e in ecart.value_counts().index[:50])
     C = set(recos_texte(session, M, ids_offres, id_vers_ligne, n=50))
-    # Correction : je retire aussi les numéros qui ne sont pas des offres du catalogue.
+    # je retire aussi les numéros qui ne sont pas des offres du catalogue
     return ((A | B | C) & set(ids_offres)) - set(session)
 
 
@@ -162,7 +162,7 @@ def notes(session, candidats, transitions, freq_ecart, M, id_vers_ligne):
 
     lignes = [id_vers_ligne[o] for o in session if o in id_vers_ligne]
     if len(lignes) == 0:
-        # Correction : si aucune offre de la session n'a de texte, la note texte vaut 0 (sinon division par 0).
+        # si aucune offre de la session n'a de texte, la note texte vaut 0 (sinon division par 0)
         t = np.zeros(len(candidats))
     else:
         poids = np.arange(1, len(lignes) + 1)
@@ -204,5 +204,4 @@ def derniere_action(x_val):
 
 def score_final(mrr, acc):
     """Le score du challenge."""
-    # Correction : 0.3 au lieu de 0,3 ; avec la virgule, la fonction renvoyait un tuple.
     return 0.7*mrr + 0.3*acc
