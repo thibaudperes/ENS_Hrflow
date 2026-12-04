@@ -1,5 +1,7 @@
 # HrFlow – Recommander la prochaine offre d'emploi à partir de la navigation
 
+4ᵉ place au classement de l’ENS Challenge HrFlow.
+
 [![CI](https://github.com/thibaudperes/hrflow-recommandation/actions/workflows/ci.yml/badge.svg)](https://github.com/thibaudperes/hrflow-recommandation/actions/workflows/ci.yml)
 [![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
