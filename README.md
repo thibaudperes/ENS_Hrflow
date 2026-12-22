@@ -315,16 +315,27 @@ Pour chaque candidate, il reçoit 10 variables :
 
 L'étiquette vaut 1 pour la vraie offre suivante, 0 pour les autres candidates.
 
-Il y a un piège. Markov et la co-visitation comptent ce qui s'est passé dans les sessions
-d'entraînement, réponse comprise. Si le modèle apprenait sur ces mêmes sessions, chaque bonne
-réponse aurait déjà été comptée grâce à sa propre session. Il croirait qu'une offre sans
-transition ni vote n'est jamais la bonne. Or, sur une nouvelle session, la transition exacte
-« dernière offre → bonne offre » n'a été vue à l'entraînement que dans environ 18 % des cas.
+Il y a un piège. Prenons trois sessions d'entraînement :
+
+```
+S1 : dernière offre 10 → cible 20
+S2 : dernière offre 10 → cible 20
+S3 : dernière offre 10 → cible 30
+```
+
+Si je compte Markov sur les trois sessions, puis que le modèle apprend sur S3, sa bonne réponse
+30 a une transition : 10 → 30 a été vu une fois. Mais ce compte vient de S3 elle-même : la
+réponse est cachée dans la variable. Avec ce comptage, dans toutes les sessions où le modèle
+apprend, la bonne réponse a au moins une transition. Il en conclurait qu'une offre sans
+transition n'est jamais la bonne, et la mettrait en bas de la liste. Or, sur de vraies
+nouvelles sessions, la bonne réponse n'a une transition que dans environ 18 % des cas : dans
+82 % des cas, il la classerait mal. C'est pareil pour la co-visitation.
 
 Je sépare donc l'entraînement en deux, par chaîne : les compteurs sont calculés sur 70 % des
-chaînes, et le modèle apprend sur les 30 % restants, comme s'il découvrait des sessions
-nouvelles. Pour la validation et la soumission, les sessions sont déjà nouvelles : je
-recalcule alors les compteurs sur tout l'entraînement, pour qu'ils soient plus complets.
+chaînes (comme S1 et S2), et le modèle apprend sur les 30 % restants (comme S3). La bonne
+réponse n'a alors une transition que dans une partie des cas, comme en vrai. Pour la
+validation et la soumission, les sessions ne sont pas dans l'entraînement : je peux compter
+sur tout l'entraînement sans risque, et les compteurs sont plus complets.
 
 Pour choisir les réglages, je n'ai pas regardé la validation. J'ai recoupé les 30 % en deux :
 le modèle apprend sur 80 % et je le note sur les 20 % restants. J'ai essayé 18 combinaisons
