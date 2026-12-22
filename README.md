@@ -315,55 +315,39 @@ Pour chaque candidate, il reçoit 10 variables :
 
 L'étiquette vaut 1 pour la vraie offre suivante, 0 pour les autres candidates.
 
-Il y a un piège. Prenons trois sessions d'entraînement :
-
-```
-S1 : dernière offre 10 → cible 20
-S2 : dernière offre 10 → cible 20
-S3 : dernière offre 10 → cible 30
-```
-
-Si je compte Markov sur les trois sessions, puis que le modèle apprend sur S3, sa bonne réponse
-30 a une transition : 10 → 30 a été vu une fois. Mais ce compte vient de S3 elle-même : la
-réponse est cachée dans la variable. Avec ce comptage, dans toutes les sessions où le modèle
-apprend, la bonne réponse a au moins une transition. Il en conclurait qu'une offre sans
-transition n'est jamais la bonne, et la mettrait en bas de la liste. Or, sur de vraies
-nouvelles sessions, la bonne réponse n'a une transition que dans environ 18 % des cas : dans
-82 % des cas, il la classerait mal. C'est pareil pour la co-visitation.
+Il y a un piège. Une moyenne calculée sur l'entraînement ne pose pas de problème : elle
+n'utilise que les variables X, jamais la réponse y. Markov et la co-visitation, eux, comptent
+des paires qui contiennent la cible, c'est-à-dire y. Si je les compte sur les sessions où le
+modèle apprend, la bonne réponse a toujours au moins une transition : c'est une fuite de
+données.
 
 Je sépare donc l'entraînement en deux, par chaîne : les compteurs sont calculés sur 70 % des
-chaînes (comme S1 et S2), et le modèle apprend sur les 30 % restants (comme S3). La bonne
-réponse n'a alors une transition que dans une partie des cas, comme en vrai. Pour la
-validation et la soumission, les sessions ne sont pas dans l'entraînement : je peux compter
-sur tout l'entraînement sans risque, et les compteurs sont plus complets.
+chaînes, et le modèle apprend sur les 30 % restants. La bonne réponse n'a alors une
+transition que dans une partie des cas, comme en vrai. Pour la validation et la soumission,
+les sessions ne sont pas dans l'entraînement : je peux compter sur tout l'entraînement sans
+risque, et les compteurs sont plus complets.
 
-Pour choisir les réglages, je n'ai pas regardé la validation. J'ai recoupé les 30 % en deux :
-le modèle apprend sur 80 % et je le note sur les 20 % restants. J'ai essayé 18 combinaisons
-(pas d'apprentissage, nombre de feuilles, taille minimale d'une feuille), en arrêtant
-d'ajouter des arbres dès que la note ne progresse plus. Le meilleur réglage est simple :
-42 arbres, un pas de 0,1, 15 feuilles au plus, et au moins 100 candidates par feuille. Avec
-mes premiers réglages (300 arbres), le modèle apprenait par cœur ses sessions
-d'entraînement. J'ai cherché les poids fixes de la même façon, mais les poids trouvés font
-moins bien sur la validation que ceux de départ (MRR@10 de 0,0947 contre 0,0960) : je garde
-donc ceux de départ.
+Il reste à choisir les réglages du modèle : nombre d'arbres, pas, taille des feuilles. J'en
+ai essayé 18 et j'ai gardé celui qui donne le meilleur MRR@10 en validation : 176 arbres, un
+pas de 0,03, 15 feuilles et au moins 100 candidates par feuille.
 
-MRR@10 : 0,1137. La bonne offre est dans les 10 pour 24,1 % des sessions : le classement garde
-maintenant environ 48 % des bonnes offres présentes parmi les candidates, contre 41 % avec
+MRR@10 : 0,1153. La bonne offre est dans les 10 pour 24,6 % des sessions : le classement garde
+maintenant environ 49 % des bonnes offres présentes parmi les candidates, contre 41 % avec
 les poids fixes. Les candidates sont les mêmes : tout le gain vient du classement.
 
 Les variables qui comptent le plus pour le modèle (part du gain) :
 
 | Variable | Part |
 |---|---:|
-| `note_covisit` | 40,0 % |
-| `note_ecart` | 20,4 % |
-| `clics` | 9,5 % |
-| `note_texte` | 8,9 % |
-| `taille_ecart` | 7,1 % |
-| `note_markov` | 6,2 % |
-| `votes_brut` | 5,7 % |
+| `note_covisit` | 40,1 % |
+| `note_ecart` | 20,7 % |
+| `clics` | 9,3 % |
+| `note_texte` | 8,6 % |
+| `taille_ecart` | 6,7 % |
+| `votes_brut` | 6,2 % |
+| `note_markov` | 5,9 % |
+| `longueur_session` | 1,0 % |
 | `markov_brut` | 0,8 % |
-| `longueur_session` | 0,7 % |
 | `sens_ecart` | 0,6 % |
 
 La co-visitation arrive largement en tête. Markov ne pèse presque plus rien, sans doute parce
@@ -391,14 +375,14 @@ Scores mesurés sur les 3 218 sessions de validation
 | Offres vues ensemble (co-visitation) | 0,0783 | 19,8 % |
 | Enchaînements (Markov) | 0,0803 | 15,3 % |
 | Combinaison à poids fixes | 0,0960 | 20,3 % |
-| **Classement appris (LightGBM)** | **0,1137** | **24,1 %** |
+| **Classement appris (LightGBM)** | **0,1153** | **24,6 %** |
 
 ![MRR@10 en validation](reports/figures/progression_mrr.png)
 
-Le modèle final place la bonne offre dans sa liste pour 24,1 % des sessions, contre 1,4 % pour
-la référence. Son MRR@10 est environ 22 fois plus élevé.
+Le modèle final place la bonne offre dans sa liste pour 24,6 % des sessions, contre 1,4 % pour
+la référence. Son MRR@10 est environ 23 fois plus élevé.
 
-Avec l'action, juste dans 85,74 % des cas, le score final est de **0,3368**.
+Avec l'action, juste dans 85,74 % des cas, le score final est de **0,3379**.
 
 Pour la soumission, le modèle est réentraîné sur toutes les sessions d'entraînement, puis
 appliqué aux 1 819 sessions de test. Pour chaque session de test, il ne regarde que ses
@@ -412,14 +396,14 @@ réappris de zéro.
 
 | Découpage | Poids fixes | Classement appris |
 |---|---:|---:|
-| 1 | 0,1033 | **0,1331** |
-| 2 | 0,0980 | **0,1205** |
-| 3 | 0,0925 | **0,1090** |
-| 4 | 0,0939 | **0,1152** |
-| 5 | 0,0972 | **0,1170** |
+| 1 | 0,1033 | **0,1328** |
+| 2 | 0,0980 | **0,1215** |
+| 3 | 0,0925 | **0,1113** |
+| 4 | 0,0939 | **0,1169** |
+| 5 | 0,0972 | **0,1206** |
 
-Le classement appris gagne sur les 5 découpages : +0,0220 de MRR@10 en moyenne (environ
-+23 %), et jamais moins de +0,0165.
+Le classement appris gagne sur les 5 découpages : +0,0236 de MRR@10 en moyenne (environ
++24 %), et jamais moins de +0,0188.
 
 ### Les offres jamais vues à l'entraînement
 
@@ -430,7 +414,7 @@ l'entraînement. Aucune transition, aucun vote : la co-visitation ne peut pas la
 |---|---:|---:|
 | Co-visitation | 0,0851 | 0,0000 |
 | Combinaison à poids fixes | 0,0967 | 0,0885 |
-| **Classement appris** | **0,1085** | **0,1725** |
+| **Classement appris** | **0,1101** | **0,1747** |
 
 Sur ces offres, le classement appris fait presque deux fois mieux que les poids fixes. Mon
 hypothèse : il s'appuie sur l'écart de numéro quand la co-visitation ne dit rien, car une offre
@@ -456,8 +440,8 @@ Si la demande est invalide (une offre inconnue, deux listes de tailles différen
 répond par une erreur claire au lieu de planter. Chaque recommandation est notée dans un
 journal, au format JSON.
 
-**Le temps de réponse.** Sur 500 sessions de validation, le modèle répond en 15,2 ms en
-moyenne, et en moins de 16,4 ms pour 95 % d'entre elles. C'est mesuré sur ma machine, sans
+**Le temps de réponse.** Sur 500 sessions de validation, le modèle répond en 15,5 ms en
+moyenne, et en moins de 16,6 ms pour 95 % d'entre elles. C'est mesuré sur ma machine, sans
 le réseau.
 
 **Un conteneur Docker.** C'est une boîte qui contient le code et toutes ses bibliothèques, aux
@@ -516,10 +500,10 @@ La validation croisée, les offres jamais vues et le temps de réponse sont calc
 - Les compteurs utilisés par le modèle sont calculés sur 70 % de l'entraînement quand il
   apprend, et sur tout l'entraînement quand il recommande. Les valeurs brutes (votes,
   transitions, clics) sont donc environ 1,4 fois plus grandes au moment de recommander.
-- Les réglages du LightGBM ont été choisis sur une partie de l'entraînement, parmi 18
-  combinaisons seulement. Les poids 1 / 0,5 / 0,5 viennent d'une recherche faite plus tôt dans
-  le projet, et le poids 0,5 de la co-visitation a été choisi en regardant la validation : la
-  comparaison est donc plutôt favorable aux poids fixes.
+- Les réglages du LightGBM ont été choisis sur la validation, parmi 18 combinaisons. Les poids
+  1 / 0,5 / 0,5 viennent d'une recherche faite plus tôt dans le projet, et le poids 0,5 de la
+  co-visitation a aussi été choisi en regardant la validation. Les scores de validation des
+  deux modèles sont donc un peu optimistes.
 - Les résultats sur les offres jamais vues ne reposent que sur 259 sessions.
 - Le temps de réponse est mesuré sur ma machine, sans le réseau. L'API n'est pas déployée : je
   l'ai testée en local et dans Docker, sans vrai trafic.

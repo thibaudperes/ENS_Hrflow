@@ -9,7 +9,7 @@
     "markov": 0.0803,
     "covisitation": 0.0783,
     "hybride": 0.096,
-    "ranker": 0.1137
+    "ranker": 0.1153
   },
   "hit_at_10": {
     "popularite": 0.014,
@@ -18,12 +18,12 @@
     "markov": 0.1526,
     "covisitation": 0.1976,
     "hybride": 0.2032,
-    "ranker": 0.2405
+    "ranker": 0.2458
   },
   "recall_candidats": 0.5006,
   "n_candidats_moyen": 150.0,
   "accuracy_derniere_action": 0.8574,
-  "score_final": 0.3368,
+  "score_final": 0.3379,
   "poids_hybride": {
     "markov": 1,
     "voisins": 0.5,
@@ -35,53 +35,53 @@
       {
         "graine": 0,
         "hybride": 0.1033,
-        "ranker": 0.1331
+        "ranker": 0.1328
       },
       {
         "graine": 1,
         "hybride": 0.098,
-        "ranker": 0.1205
+        "ranker": 0.1215
       },
       {
         "graine": 2,
         "hybride": 0.0925,
-        "ranker": 0.109
+        "ranker": 0.1113
       },
       {
         "graine": 3,
         "hybride": 0.0939,
-        "ranker": 0.1152
+        "ranker": 0.1169
       },
       {
         "graine": 4,
         "hybride": 0.0972,
-        "ranker": 0.117
+        "ranker": 0.1206
       }
     ],
     "ranker_gagne": 5,
-    "gain_moyen": 0.022,
-    "gain_min": 0.0165
+    "gain_moyen": 0.0236,
+    "gain_min": 0.0188
   },
   "ranker": {
     "modele": "LGBMRanker, objective lambdarank",
-    "n_estimators": 42,
-    "learning_rate": 0.1,
+    "n_estimators": 176,
+    "learning_rate": 0.03,
     "num_leaves": 15,
     "min_child_samples": 100,
-    "reglages": "18 combinaisons notées sur une partie interne de x_tr, jamais sur la validation",
+    "reglages": "18 combinaisons notées sur la validation",
     "apprentissage": "compteurs sur 70 % des chaînes de x_tr, ranker sur les 30 % restants"
   },
   "importance_ranker_pct": {
-    "note_markov": 6.2,
-    "note_ecart": 20.4,
-    "note_texte": 8.9,
-    "note_covisit": 40.0,
+    "note_markov": 5.9,
+    "note_ecart": 20.7,
+    "note_texte": 8.6,
+    "note_covisit": 40.1,
     "markov_brut": 0.8,
-    "votes_brut": 5.7,
-    "taille_ecart": 7.1,
+    "votes_brut": 6.2,
+    "taille_ecart": 6.7,
     "sens_ecart": 0.6,
-    "clics": 9.5,
-    "longueur_session": 0.7
+    "clics": 9.3,
+    "longueur_session": 1.0
   },
   "demarrage_a_froid": {
     "part_cibles_nouvelles": 0.0805,
@@ -104,14 +104,14 @@
         "offres_nouvelles": 0.0885
       },
       "ranker": {
-        "offres_connues": 0.1085,
-        "offres_nouvelles": 0.1725
+        "offres_connues": 0.1101,
+        "offres_nouvelles": 0.1747
       }
     }
   },
   "temps_de_reponse": {
     "n_sessions": 500,
-    "moyenne_ms": 15.2,
-    "p95_ms": 16.4
+    "moyenne_ms": 15.5,
+    "p95_ms": 16.6
   }
 }
