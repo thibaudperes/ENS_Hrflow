@@ -168,8 +168,9 @@ validation = {
                            "ranker_gagne": sum(g > 0 for g in gains),
                            "gain_moyen": round(sum(gains) / len(gains), 4),
                            "gain_min": round(min(gains), 4)},
-    "ranker": {"modele": "LGBMRanker, objective lambdarank", "n_estimators": 300,
-               "learning_rate": 0.05, "num_leaves": 31,
+    "ranker": {"modele": "LGBMRanker, objective lambdarank", "n_estimators": 42,
+               "learning_rate": 0.1, "num_leaves": 15, "min_child_samples": 100,
+               "reglages": "18 combinaisons notées sur une partie interne de x_tr, jamais sur la validation",
                "apprentissage": "compteurs sur 70 % des chaînes de x_tr, ranker sur les 30 % restants"},
     "importance_ranker_pct": importance_ranker,
     "demarrage_a_froid": {"part_cibles_nouvelles": round(sum(nouvelle) / len(nouvelle), 4),
@@ -202,8 +203,8 @@ with mlflow.start_run(run_name="evaluer"):
     mlflow.log_params({"decoupage": "par_chaine", "graine": 42, "n_train": len(x_tr),
                        "n_val": len(x_val), "poids_markov": 1, "poids_voisins": 0.5,
                        "poids_texte": 0.5, "poids_covisitation": 0.5,
-                       "ranker": "LGBMRanker lambdarank", "n_estimators": 300, "learning_rate": 0.05,
-                       "num_leaves": 31})
+                       "ranker": "LGBMRanker lambdarank", "n_estimators": 42, "learning_rate": 0.1,
+                       "num_leaves": 15, "min_child_samples": 100})
     mlflow.log_metrics({f"mrr_{nom}": v for nom, v in mrr.items()})
     mlflow.log_metrics({f"hit_{nom}": v for nom, v in hit.items()})
     mlflow.log_metrics({"accuracy": acc, "score_final": score, "mrr_markov_hasard": markov_hasard,

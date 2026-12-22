@@ -302,8 +302,9 @@ def entrainer_ranker(x, y, M, ids_offres, id_vers_ligne):
         y_list.append(etiquettes)
         groupes.append(len(cands))  ## un groupe = les candidates d'une même session
 
-    ranker = LGBMRanker(objective="lambdarank", n_estimators=300, learning_rate=0.05,
-                        num_leaves=31, random_state=0, verbose=-1)
+    ## réglages choisis sur une partie de l'entraînement, sans regarder la validation
+    ranker = LGBMRanker(objective="lambdarank", n_estimators=42, learning_rate=0.1,
+                        num_leaves=15, min_child_samples=100, random_state=0, verbose=-1)
     ranker.fit(np.vstack(X_list), np.concatenate(y_list), group=groupes)
     return ranker
 
