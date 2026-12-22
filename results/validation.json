@@ -7,22 +7,109 @@
     "voisins": 0.0336,
     "texte": 0.0162,
     "markov": 0.0803,
-    "hybride": 0.0889
+    "covisitation": 0.0783,
+    "hybride": 0.096,
+    "ranker": 0.1029
   },
   "hit_at_10": {
     "popularite": 0.014,
     "voisins": 0.0628,
     "texte": 0.0339,
     "markov": 0.1526,
-    "hybride": 0.1694
+    "covisitation": 0.1976,
+    "hybride": 0.2032,
+    "ranker": 0.2256
   },
-  "recall_candidats": 0.2871,
-  "n_candidats_moyen": 111.0,
+  "recall_candidats": 0.5006,
+  "n_candidats_moyen": 150.0,
   "accuracy_derniere_action": 0.8574,
-  "score_final": 0.3194,
+  "score_final": 0.3293,
   "poids_hybride": {
     "markov": 1,
     "voisins": 0.5,
-    "texte": 0.5
+    "texte": 0.5,
+    "covisitation": 0.5
+  },
+  "validation_croisee": {
+    "mrr_par_decoupage": [
+      {
+        "graine": 0,
+        "hybride": 0.1033,
+        "ranker": 0.1168
+      },
+      {
+        "graine": 1,
+        "hybride": 0.098,
+        "ranker": 0.113
+      },
+      {
+        "graine": 2,
+        "hybride": 0.0925,
+        "ranker": 0.1003
+      },
+      {
+        "graine": 3,
+        "hybride": 0.0939,
+        "ranker": 0.1012
+      },
+      {
+        "graine": 4,
+        "hybride": 0.0972,
+        "ranker": 0.1074
+      }
+    ],
+    "ranker_gagne": 5,
+    "gain_moyen": 0.0108,
+    "gain_min": 0.0073
+  },
+  "ranker": {
+    "modele": "LGBMRanker, objective lambdarank",
+    "n_estimators": 300,
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "apprentissage": "compteurs sur 70 % des chaînes de x_tr, ranker sur les 30 % restants"
+  },
+  "importance_ranker_pct": {
+    "note_markov": 4.5,
+    "note_ecart": 15.7,
+    "note_texte": 12.6,
+    "note_covisit": 31.1,
+    "markov_brut": 1.1,
+    "votes_brut": 8.7,
+    "taille_ecart": 11.1,
+    "sens_ecart": 0.9,
+    "clics": 10.7,
+    "longueur_session": 3.6
+  },
+  "demarrage_a_froid": {
+    "part_cibles_nouvelles": 0.0805,
+    "n_cibles_nouvelles": 259,
+    "mrr_at_10": {
+      "markov": {
+        "offres_connues": 0.0738,
+        "offres_nouvelles": 0.1542
+      },
+      "covisitation": {
+        "offres_connues": 0.0851,
+        "offres_nouvelles": 0.0
+      },
+      "texte": {
+        "offres_connues": 0.0164,
+        "offres_nouvelles": 0.0136
+      },
+      "hybride": {
+        "offres_connues": 0.0967,
+        "offres_nouvelles": 0.0885
+      },
+      "ranker": {
+        "offres_connues": 0.0972,
+        "offres_nouvelles": 0.1689
+      }
+    }
+  },
+  "temps_de_reponse": {
+    "n_sessions": 500,
+    "moyenne_ms": 15.8,
+    "p95_ms": 17.0
   }
 }

@@ -1,7 +1,9 @@
 """Les fonctions du notebook, dans le même ordre."""
 
 import numpy as np
+from lightgbm import LGBMRanker
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import GroupShuffleSplit
 
 
 def numeroter_chaines(x_train, y_train):
@@ -141,15 +143,52 @@ def recos_texte(session, M, ids_offres, id_vers_ligne, n=10):
     return [o for o in candidats if o not in session][:n]
 
 
-def candidats_hybride(session, transitions, ecart, M, ids_offres, id_vers_ligne):
-    """Les offres proposées par Markov, les écarts et le texte, sans doublon ni offre vue."""
+def compter_covisit(x_tr, y_tr):
+    """covisit[a][b] : nombre de sessions d'entraînement où les offres a et b sont vues ensemble."""
+    covisit = {}
+    for session, cible in zip(x_tr["job_ids"], y_tr["job_id"]):
+        vues = set(session + [cible])  ## la cible fait partie de la navigation, comme pour Markov
+        for a in vues:
+            if a not in covisit:
+                covisit[a] = {}
+            for b in vues:
+                if a != b:
+                    covisit[a][b] = covisit[a].get(b, 0) + 1
+    return covisit
+
+
+def votes_covisit(covisit, session):
+    """Chaque offre de la session vote pour les offres vues avec elle ; la dernière compte le plus."""
+    votes = {}
+    for k in range(len(session)):
+        poids = k + 1
+        if session[k] in covisit:
+            for b, nb in covisit[session[k]].items():
+                votes[b] = votes.get(b, 0) + poids * nb
+    return votes
+
+
+def covisitation(x_val, covisit):
+    """Les 10 offres qui ont le plus de votes de co-visitation, sans celles de la session."""
+    recos_covisit = []
+    for session in x_val["job_ids"]:
+        votes = votes_covisit(covisit, session)
+        recos_covisit.append([b for b in sorted(votes, key=votes.get, reverse=True) if b not in session][:10])
+    return recos_covisit
+
+
+def candidats_hybride(session, transitions, ecart, M, ids_offres, id_vers_ligne, covisit):
+    """Les offres proposées par Markov, les écarts, le texte et la co-visitation, sans doublon ni offre vue."""
     der = session[-1]
     A = set(successeurs(transitions, der)[:50])
     # les offres aux 50 écarts les plus fréquents, comme pour le modèle des voisins
     B = set(der + e for e in ecart.value_counts().index[:50])
     C = set(recos_texte(session, M, ids_offres, id_vers_ligne, n=50))
+    # les 50 offres qui ont le plus de votes de co-visitation
+    votes = votes_covisit(covisit, session)
+    D = set([b for b in sorted(votes, key=votes.get, reverse=True) if b not in session][:50])
     # je retire aussi les numéros qui ne sont pas des offres du catalogue
-    return ((A | B | C) & set(ids_offres)) - set(session)
+    return ((A | B | C | D) & set(ids_offres)) - set(session)
 
 
 def notes(session, candidats, transitions, freq_ecart, M, id_vers_ligne):
@@ -175,29 +214,108 @@ def notes(session, candidats, transitions, freq_ecart, M, id_vers_ligne):
     return candidats, m, v, t
 
 
-def recos_hybride(session, transitions, ecart, freq_ecart, M, ids_offres, id_vers_ligne,
-                  wm=1, wv=0.5, wt=0.5):
-    """Les 10 candidates qui ont la meilleure somme pondérée des 3 notes."""
+def recos_hybride(session, transitions, ecart, freq_ecart, M, ids_offres, id_vers_ligne, covisit,
+                  wm=1, wv=0.5, wt=0.5, wc=0.5):
+    """Les 10 candidates qui ont la meilleure somme pondérée des 4 notes."""
     cands, m, v, t = notes(
         session,
-        candidats_hybride(session, transitions, ecart, M, ids_offres, id_vers_ligne),
+        candidats_hybride(session, transitions, ecart, M, ids_offres, id_vers_ligne, covisit),
         transitions, freq_ecart, M, id_vers_ligne,
     )
-    total = wm * m + wv * v + wt * t
+    # la note de co-visitation, divisée par la meilleure, comme les 3 autres
+    votes = votes_covisit(covisit, session)
+    cv = np.array([votes.get(o, 0) for o in cands], dtype=float)
+    if cv.max() > 0:
+        cv /= cv.max()
+    total = wm * m + wv * v + wt * t + wc * cv
     ordre = np.argsort(-total)[:10]
     return [cands[i] for i in ordre]
 
 
-def recall_candidats(sessions, cibles, transitions, ecart, M, ids_offres, id_vers_ligne):
+def recall_candidats(sessions, cibles, transitions, ecart, M, ids_offres, id_vers_ligne, covisit):
     """Part des sessions dont la cible est parmi les candidates, avant le classement."""
     score = 0
     tailles = []  ## le nombre de candidates de chaque session
     for k in range(len(sessions)):
-        cands = candidats_hybride(sessions[k], transitions, ecart, M, ids_offres, id_vers_ligne)
+        cands = candidats_hybride(sessions[k], transitions, ecart, M, ids_offres, id_vers_ligne, covisit)
         tailles.append(len(cands))
         if cibles[k] in cands:
             score = score + 1
     return score/len(sessions), np.mean(tailles)
+
+
+NOMS_VARIABLES = ["note_markov", "note_ecart", "note_texte", "note_covisit", "markov_brut",
+                  "votes_brut", "taille_ecart", "sens_ecart", "clics", "longueur_session"]
+
+
+def compter_clics(x):
+    """clics[o] : nombre de fois où l'offre o a été ouverte dans les sessions de x."""
+    clics = {}
+    for session in x["job_ids"]:
+        for offre in session:
+            clics[offre] = clics.get(offre, 0) + 1
+    return clics
+
+
+def variables(session, transitions, ecart, freq_ecart, M, ids_offres, id_vers_ligne, covisit, clics):
+    """Les candidates d'une session, et une ligne de 10 variables par candidate (NOMS_VARIABLES)."""
+    der = session[-1]
+    candidats = candidats_hybride(session, transitions, ecart, M, ids_offres, id_vers_ligne, covisit)
+    cands, m, v, t = notes(session, candidats, transitions, freq_ecart, M, id_vers_ligne)
+    votes = votes_covisit(covisit, session)
+    votes_brut = np.array([votes.get(c, 0) for c in cands], dtype=float)
+    if votes_brut.max() > 0:
+        cv = votes_brut / votes_brut.max()
+    else:
+        cv = np.zeros(len(cands))
+    markov_brut = np.array([transitions.get(der, {}).get(c, 0) for c in cands], dtype=float)
+    ecarts = np.array([c - der for c in cands], dtype=float)
+    nb_clics = np.array([clics.get(c, 0) for c in cands], dtype=float)
+    X = np.column_stack([m, v, t, cv, np.log1p(markov_brut), np.log1p(votes_brut),
+                         np.log1p(np.abs(ecarts)), np.sign(ecarts), np.log1p(nb_clics),
+                         np.full(len(cands), len(session))])
+    return cands, X
+
+
+def entrainer_ranker(x, y, M, ids_offres, id_vers_ligne):
+    """Le ranker LightGBM : compteurs appris sur 70 % des chaînes de x, ranker sur les 30 % restants."""
+    ## je coupe par chaîne, pour que le ranker n'apprenne jamais sur des sessions déjà comptées
+    gss = GroupShuffleSplit(n_splits=1, test_size=0.3, random_state=0)
+    idx_fit, idx_rank = next(gss.split(x, y, groups=x["chaine"]))
+    x_fit, x_rank = x.iloc[idx_fit], x.iloc[idx_rank]
+    y_fit, y_rank = y.iloc[idx_fit], y.iloc[idx_rank]
+
+    ecart = calculer_ecart(x_fit.copy(), y_fit)
+    freq_ecart = dict(ecart.value_counts())
+    transitions = compter_transitions(x_fit, y_fit)
+    covisit = compter_covisit(x_fit, y_fit)
+    clics = compter_clics(x_fit)
+
+    X_list, y_list, groupes = [], [], []
+    for session, cible in zip(x_rank["job_ids"], y_rank["job_id"]):
+        cands, X = variables(session, transitions, ecart, freq_ecart, M, ids_offres, id_vers_ligne,
+                             covisit, clics)
+        etiquettes = np.array([1 if c == cible else 0 for c in cands])
+        if etiquettes.sum() == 0:  ## la bonne offre n'est pas parmi les candidates : rien à apprendre sur l'ordre
+            continue
+        X_list.append(X)
+        y_list.append(etiquettes)
+        groupes.append(len(cands))  ## un groupe = les candidates d'une même session
+
+    ranker = LGBMRanker(objective="lambdarank", n_estimators=300, learning_rate=0.05,
+                        num_leaves=31, random_state=0, verbose=-1)
+    ranker.fit(np.vstack(X_list), np.concatenate(y_list), group=groupes)
+    return ranker
+
+
+def recos_ranker(session, transitions, ecart, freq_ecart, M, ids_offres, id_vers_ligne, covisit,
+                 clics, ranker):
+    """Les 10 candidates les mieux classées par le ranker LightGBM."""
+    cands, X = variables(session, transitions, ecart, freq_ecart, M, ids_offres, id_vers_ligne,
+                         covisit, clics)
+    scores = ranker.predict(X)
+    ordre = np.argsort(-scores)[:10]
+    return [cands[i] for i in ordre]
 
 
 def accuracy(pred, vrai):

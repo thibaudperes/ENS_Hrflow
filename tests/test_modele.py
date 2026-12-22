@@ -1,9 +1,13 @@
 import numpy as np
 import pandas as pd
+from lightgbm import LGBMRanker
 
 from hrflow.derive import profil_sessions, table_derive
 from hrflow.modele import (
+    NOMS_VARIABLES,
     calculer_ecart,
+    compter_clics,
+    compter_covisit,
     compter_transitions,
     hit_at_10,
     markov,
@@ -12,8 +16,10 @@ from hrflow.modele import (
     numeroter_chaines,
     popularite,
     recos_hybride,
+    recos_ranker,
     recos_texte,
     score_final,
+    variables,
     vectoriser,
 )
 
@@ -28,7 +34,18 @@ def modele_invente(offres=OFFRES):
     ids_offres, M, id_vers_ligne = vectoriser(offres)
     return {"transitions": compter_transitions(X, Y), "ecart": ecart,
             "freq_ecart": dict(ecart.value_counts()), "M": M, "ids_offres": ids_offres,
-            "id_vers_ligne": id_vers_ligne}
+            "id_vers_ligne": id_vers_ligne, "covisit": compter_covisit(X, Y)}
+
+
+def modele_invente_ranker():
+    """Le modèle inventé, avec les clics et un petit ranker appris sur des variables au hasard."""
+    modele = modele_invente()
+    rng = np.random.default_rng(0)
+    ranker = LGBMRanker(n_estimators=5, min_child_samples=1, verbose=-1)
+    ranker.fit(rng.random((40, len(NOMS_VARIABLES))), np.tile([1, 0, 0, 0], 10), group=[4] * 10)
+    modele["clics"] = compter_clics(X)
+    modele["ranker"] = ranker
+    return modele
 
 
 def test_mrr_exemple_a_trois_sessions():
@@ -62,6 +79,13 @@ def test_transitions_avec_derniere_offre_vers_cible():
     assert transitions[11] == {12: 2}  # session [11, 12], et la cible 12 après [10, 11]
 
 
+def test_covisit_symetrique():
+    covisit = compter_covisit(X, Y)
+    # 10 et 11 sont vues ensemble dans [10, 11] + 12 et dans [9, 10] + 11
+    assert covisit[10][11] == covisit[11][10] == 2
+    assert covisit[30][29] == 1
+
+
 def test_popularite_jamais_d_offre_deja_vue():
     # clics : 10 et 11 deux fois, les autres une fois ; 10 et 11 sont déjà vues
     recos = popularite(X, pd.DataFrame({"job_ids": [[10, 11]]}))
@@ -86,6 +110,23 @@ def test_hybride_dix_offres_jamais_vues():
         assert not set(session) & set(recos)
         assert set(recos) <= set(range(80))
     assert recos_hybride([9, 10], **modele)[0] == 11  # la transition 10 → 11
+
+
+def test_variables_une_ligne_par_candidate():
+    modele = modele_invente_ranker()
+    cands, Xv = variables([9, 10], modele["transitions"], modele["ecart"], modele["freq_ecart"],
+                          modele["M"], modele["ids_offres"], modele["id_vers_ligne"],
+                          modele["covisit"], modele["clics"])
+    assert Xv.shape == (len(cands), len(NOMS_VARIABLES))
+
+
+def test_ranker_dix_offres_jamais_vues():
+    modele = modele_invente_ranker()
+    for session in ([9, 10], [30], [78, 79]):
+        recos = recos_ranker(session, **modele)
+        assert len(recos) == len(set(recos)) == 10
+        assert not set(session) & set(recos)
+        assert set(recos) <= set(range(80))
 
 
 def test_session_sans_texte():

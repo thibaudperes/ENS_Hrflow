@@ -6,14 +6,14 @@ import joblib
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.test_modele import modele_invente
+from tests.test_modele import modele_invente_ranker
 
 
 @pytest.fixture(scope="module")
 def client(tmp_path_factory):
     # L'API lit le modèle au démarrage : je lui donne un modèle appris sur des données inventées
     chemin = tmp_path_factory.mktemp("models") / "modele.joblib"
-    joblib.dump(modele_invente(), chemin)
+    joblib.dump(modele_invente_ranker(), chemin)
     os.environ["MODELE_PATH"] = str(chemin)
     api = importlib.import_module("hrflow.api")
     return TestClient(api.app)

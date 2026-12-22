@@ -8,7 +8,7 @@ import joblib
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from hrflow.modele import recos_hybride
+from hrflow.modele import recos_ranker
 
 # Le modèle écrit par entrainer.py (dans Docker, il est monté en lecture seule sur /models)
 modele = joblib.load(os.environ.get("MODELE_PATH", "models/modele.joblib"))
@@ -34,7 +34,7 @@ def recommend(session: Session):
     if inconnues:
         raise HTTPException(422, f"offres inconnues : {inconnues}")
 
-    recos = [int(j) for j in recos_hybride(session.job_ids, **modele)]
+    recos = [int(j) for j in recos_ranker(session.job_ids, **modele)]
     action = session.actions[-1]
 
     # Une ligne de journal JSON par recommandation

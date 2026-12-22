@@ -12,9 +12,13 @@ import pandas as pd
 
 from hrflow.modele import (
     calculer_ecart,
+    compter_clics,
+    compter_covisit,
     compter_transitions,
     derniere_action,
-    recos_hybride,
+    entrainer_ranker,
+    numeroter_chaines,
+    recos_ranker,
     vectoriser,
 )
 
@@ -30,7 +34,12 @@ for x in (x_train, x_test):
 with open(RAW / "job_listings.json", encoding="utf-8") as f:
     offres = json.load(f)
 
-# 2. Le modèle sur TOUT le train : Markov, les écarts et le texte
+# Les chaînes, pour que le ranker apprenne sur des navigations entières
+x_train["premiere"] = [x_train["job_ids"][k][0] for k in range(len(x_train))]
+x_train["premiere_suivante"] = x_train["premiere"].shift(-1)
+x_train["chaine"] = numeroter_chaines(x_train, y_train)
+
+# 2. Le modèle sur TOUT le train : Markov, les écarts et le texte, la co-visitation et le ranker
 ecart = calculer_ecart(x_train, y_train)
 ids_offres, M, id_vers_ligne = vectoriser(offres)
 modele = {
@@ -40,12 +49,15 @@ modele = {
     "M": M,
     "ids_offres": ids_offres,
     "id_vers_ligne": id_vers_ligne,
+    "covisit": compter_covisit(x_train, y_train),
+    "clics": compter_clics(x_train),
+    "ranker": entrainer_ranker(x_train, y_train, M, ids_offres, id_vers_ligne),
 }
 Path("models").mkdir(exist_ok=True)
 joblib.dump(modele, "models/modele.joblib")
 
 # 3. La soumission : chaque session de test ne regarde que ses propres offres
-recos_test = [recos_hybride(s, **modele) for s in x_test["job_ids"]]
+recos_test = [recos_ranker(s, **modele) for s in x_test["job_ids"]]
 soumission = pd.DataFrame({
     "session_id": x_test["session_id"],
     "action": derniere_action(x_test),

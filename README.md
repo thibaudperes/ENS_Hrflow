@@ -39,9 +39,9 @@ L'action est notée avec l'**accuracy** (la part de bonnes réponses).
     score = 0,7 × MRR@10 + 0,3 × accuracy
 
 Le challenge suggère des approches d'online learning ou de bandits, pour suivre les
-préférences qui changent. J'ai préféré des modèles plus simples, plus faciles à valider et à
-expliquer, qui s'appuient surtout sur les dernières offres consultées. Ils sont présentés un
-par un dans la démarche.
+préférences qui changent. J'ai préféré une approche hors ligne, plus facile à valider et à
+expliquer : des signaux simples, qui s'appuient surtout sur les dernières offres consultées,
+puis un modèle qui apprend à les classer. Ils sont présentés un par un dans la démarche.
 
 ## Données
 
@@ -230,60 +230,127 @@ MRR@10 : 0,0162. Seul, ce signal est faible. Les candidats suivent visiblement l
 listes plus que le contenu des offres. Mais c'est le seul des trois qui regarde ce que disent
 les offres, donc il peut aider là où les deux autres n'ont rien à proposer.
 
-### 7. Combiner les trois modèles
+### 7. Quatrième signal : les offres vues ensemble
 
-J'ai maintenant trois modèles : Markov (étape 5), les écarts de numéros (étape 4) et le
-TF-IDF (étape 6). Chacun a ses forces. Je les combine en trois temps.
+Markov a une limite : il ne connaît que l'offre ouverte juste après. Deux offres peuvent
+pourtant être liées sans jamais se suivre, parce que les mêmes candidats les ouvrent dans la
+même navigation.
 
-**1. Chaque modèle propose 50 offres.**
-
-- Markov propose les 50 offres qui suivent le plus souvent la dernière offre de la session.
-- Les écarts de numéros proposent les 50 offres situées aux écarts les plus fréquents à
-  l'entraînement.
-- Le TF-IDF propose les 50 offres dont le texte ressemble le plus à la session.
-
-Je mets toutes ces offres ensemble. Ce sont les candidates. J'enlève celles que le candidat a
-déjà vues, et celles qui n'existent pas dans le catalogue.
-
-**2. Chaque modèle note chaque candidate.**
-
-- Note de Markov : combien de fois cette offre a suivi la dernière offre, à l'entraînement.
-- Note d'écart : la fréquence de son écart de numéro avec la dernière offre, à
-  l'entraînement.
-- Note de TF-IDF : à quel point son texte ressemble à la session.
-
-Ces trois notes n'ont pas la même échelle. Je divise donc chacune par la meilleure note du
-même modèle. Toutes les notes sont alors entre 0 et 1.
-
-**3. J'additionne les notes et je classe.**
+Pour chaque paire d'offres, je compte donc le nombre de sessions d'entraînement où elles
+apparaissent ensemble, cible comprise. Ce signal s'appelle la co-visitation. Je range les
+comptes dans un dictionnaire de dictionnaires, comme pour Markov :
 
 ```
-note finale = 1 × Markov + 0,5 × écart + 0,5 × TF-IDF
+{410: {377: 8, 388: 5}}     410 et 377 ont été vues dans 8 mêmes sessions
 ```
 
-Markov compte double, parce que c'est le modèle le plus fiable. Les 10 candidates avec la
-meilleure note finale forment la liste.
+Pour une nouvelle session, chaque offre vote pour les offres vues avec elle. La dernière offre
+compte le plus : poids 1 pour la première, 2 pour la deuxième, et ainsi de suite. Je propose
+les offres qui ont le plus de votes.
+
+MRR@10 : 0,0783. Son MRR@10 est un peu sous celui de Markov, mais il place la bonne offre dans
+les 10 bien plus souvent : 19,8 % des sessions, contre 15,3 % pour Markov.
+
+### 8. Les candidates : réunir les quatre sources
+
+J'ai maintenant quatre modèles : Markov (étape 5), les écarts de numéros (étape 4), le TF-IDF
+(étape 6) et la co-visitation (étape 7). Chacun propose ses 50 meilleures offres. Je les mets
+toutes ensemble : ce sont les candidates. J'enlève celles que le candidat a déjà vues, et
+celles qui n'existent pas dans le catalogue.
+
+Avant de les classer, je vérifie que la bonne offre est au moins parmi elles. Une offre
+absente des candidates ne pourra jamais finir dans les 10, quel que soit le classement.
+
+| Sources | Bonne offre parmi les candidates | Candidates en moyenne |
+|---|---:|---:|
+| Markov, écarts, TF-IDF | 28,7 % | 111 |
+| + co-visitation | **50,1 %** | 150 |
+
+La co-visitation fait presque doubler la part des sessions où la bonne offre est parmi les
+candidates. Il reste à bien les classer.
+
+### 9. Le classement : des poids fixes à un modèle appris
+
+**Première version : des poids fixes.** Chaque modèle note chaque candidate. Ces notes n'ont
+pas la même échelle : je divise chacune par la meilleure note du même modèle, pour qu'elles
+soient toutes entre 0 et 1. Puis j'additionne :
+
+```
+note finale = 1 × Markov + 0,5 × écart + 0,5 × TF-IDF + 0,5 × co-visitation
+```
 
 Exemple avec trois candidates (valeurs fictives) :
 
-| Candidate | Markov | Écart | TF-IDF | Note finale |
-|---|---:|---:|---:|---:|
-| 388 | 1 | 0,1 | 0,2 | 1 + 0,05 + 0,1 = **1,15** |
-| 411 | 0,25 | 1 | 0,5 | 0,25 + 0,5 + 0,25 = **1,00** |
-| 502 | 0 | 0 | 1 | 0 + 0 + 0,5 = **0,50** |
+| Candidate | Markov | Écart | TF-IDF | Co-visitation | Note finale |
+|---|---:|---:|---:|---:|---:|
+| 388 | 1 | 0,1 | 0,2 | 0,4 | 1 + 0,05 + 0,1 + 0,2 = **1,35** |
+| 411 | 0,25 | 1 | 0,5 | 0,2 | 0,25 + 0,5 + 0,25 + 0,1 = **1,10** |
+| 502 | 0 | 0 | 1 | 0 | 0 + 0 + 0,5 + 0 = **0,50** |
 
-La 388 passe en tête grâce à Markov. La 411 la suit de près : Markov la note mal, mais son
-écart avec la dernière offre est très fréquent. La 502 n'est soutenue que par le texte.
+MRR@10 : 0,0960. La bonne offre est dans les 10 pour 20,3 % des sessions. Sur les 50,1 % où
+elle est parmi les candidates, ce classement n'en garde donc qu'environ 41 %.
 
-MRR@10 : 0,0889. La combinaison fait mieux que chacun des trois modèles seul.
+Le problème des poids fixes, c'est qu'ils sont les mêmes pour toutes les sessions. Quand la
+dernière offre n'a jamais été vue à l'entraînement, Markov n'a rien à dire, et son poids de 1
+ne sert à rien. J'ai aussi essayé de prendre plus de candidates, jusqu'à 200 par modèle au
+lieu de 50 : la bonne offre est plus souvent parmi elles, mais le top 10 ne change pas d'une
+seule offre. Les nouvelles candidates sont moins bien notées que les anciennes par tous les
+modèles à la fois : une somme pondérée ne peut jamais les faire remonter.
 
-J'ai aussi mesuré ce que la combinaison peut faire au mieux. Une offre absente des
-candidates ne peut pas finir dans les 10. Or la bonne offre ne figure parmi les candidates
-(111 en moyenne) que dans 28,7 % des sessions. Le classement en garde un peu moins de 60 %
-dans le top 10, soit 16,9 % des sessions. La marge principale est donc dans le choix des
-candidates, avant le classement.
+**Deuxième version : un modèle qui apprend à classer.** Je remplace la somme par un LightGBM
+avec l'objectif lambdarank : c'est la méthode LambdaMART. Il ne cherche pas à dire si chaque
+offre est bonne ou non. Il compare les candidates d'une même session deux à deux, et corrige
+en priorité les erreurs en haut de la liste, là où se joue le MRR@10.
 
-### 8. La prochaine action
+Pour chaque candidate, il reçoit 10 variables :
+
+| Variable | Contenu |
+|---|---|
+| `note_markov`, `note_ecart`, `note_texte`, `note_covisit` | les 4 notes, entre 0 et 1 |
+| `markov_brut`, `votes_brut` | le nombre de transitions et de votes, sans division |
+| `taille_ecart`, `sens_ecart` | l'écart de numéro avec la dernière offre, en taille et en sens |
+| `clics` | le nombre de fois où l'offre a été ouverte à l'entraînement |
+| `longueur_session` | le nombre d'offres déjà consultées |
+
+L'étiquette vaut 1 pour la vraie offre suivante, 0 pour les autres candidates.
+
+Il y a un piège. Si je comptais Markov et la co-visitation sur les mêmes sessions que celles
+où le modèle apprend, la transition vers la bonne réponse serait comptée grâce à la session
+elle-même. La bonne offre aurait alors toujours au moins une transition et un vote, et le
+modèle apprendrait à faire une confiance aveugle à ces deux signaux. Sur une vraie session,
+cette information n'existe pas.
+
+Je coupe donc l'entraînement en deux, par chaîne : les compteurs (Markov, écarts,
+co-visitation, clics) sont calculés sur 70 % des chaînes, et le modèle apprend sur les 30 %
+restants. Il apprend ainsi dans les mêmes conditions que lorsqu'il recommande. Pour la
+validation et la soumission, les compteurs sont recalculés sur tout l'entraînement.
+
+Réglages : 300 arbres, un pas de 0,05, 31 feuilles au plus par arbre.
+
+MRR@10 : 0,1029. La bonne offre est dans les 10 pour 22,6 % des sessions : le classement garde
+maintenant environ 45 % des bonnes offres présentes parmi les candidates, contre 41 % avec
+les poids fixes. Les candidates sont les mêmes : tout le gain vient du classement.
+
+Les variables qui comptent le plus pour le modèle (part du gain) :
+
+| Variable | Part |
+|---|---:|
+| `note_covisit` | 31,1 % |
+| `note_ecart` | 15,7 % |
+| `note_texte` | 12,6 % |
+| `taille_ecart` | 11,1 % |
+| `clics` | 10,7 % |
+| `votes_brut` | 8,7 % |
+| `note_markov` | 4,5 % |
+| `longueur_session` | 3,6 % |
+| `markov_brut` | 1,1 % |
+| `sens_ecart` | 0,9 % |
+
+La co-visitation arrive largement en tête. Markov ne pèse presque plus rien : la
+co-visitation compte aussi la paire « dernière offre → cible », elle contient déjà son
+information.
+
+### 10. La prochaine action
 
 Il reste à prédire si le candidat va lire l'offre ou postuler. Une règle très simple suffit :
 reprendre la dernière action de la session. Un candidat qui vient de postuler postule souvent
@@ -301,19 +368,55 @@ Scores mesurés sur les 3 218 sessions de validation
 | Offres populaires (référence) | 0,0051 | 1,4 % |
 | Texte des offres (TF-IDF) | 0,0162 | 3,4 % |
 | Écarts de numéros | 0,0336 | 6,3 % |
+| Offres vues ensemble (co-visitation) | 0,0783 | 19,8 % |
 | Enchaînements (Markov) | 0,0803 | 15,3 % |
-| **Combinaison des trois** | **0,0889** | **16,9 %** |
+| Combinaison à poids fixes | 0,0960 | 20,3 % |
+| **Classement appris (LightGBM)** | **0,1029** | **22,6 %** |
 
 ![MRR@10 en validation](reports/figures/progression_mrr.png)
 
-Le modèle final place la bonne offre dans sa liste pour 16,9 % des sessions, contre 1,4 % pour
-la référence. Son MRR@10 est environ 17 fois plus élevé.
+Le modèle final place la bonne offre dans sa liste pour 22,6 % des sessions, contre 1,4 % pour
+la référence. Son MRR@10 est environ 20 fois plus élevé.
 
-Avec l'action, juste dans 85,74 % des cas, le score final est de **0,3194**.
+Avec l'action, juste dans 85,74 % des cas, le score final est de **0,3293**.
 
 Pour la soumission, le modèle est réentraîné sur toutes les sessions d'entraînement, puis
 appliqué aux 1 819 sessions de test. Pour chaque session de test, il ne regarde que ses
 propres offres, jamais la session suivante.
+
+### Le gain du classement appris est-il solide ?
+
+Un écart mesuré sur un seul découpage peut venir du hasard. J'ai donc refait tout le duel
+sur 5 autres découpages par chaîne : à chaque fois, tous les compteurs et le modèle sont
+réappris de zéro.
+
+| Découpage | Poids fixes | Classement appris |
+|---|---:|---:|
+| 1 | 0,1033 | **0,1168** |
+| 2 | 0,0980 | **0,1130** |
+| 3 | 0,0925 | **0,1003** |
+| 4 | 0,0939 | **0,1012** |
+| 5 | 0,0972 | **0,1074** |
+
+Le classement appris gagne sur les 5 découpages : +0,0108 de MRR@10 en moyenne (environ
++11 %), et jamais moins de +0,0073.
+
+### Les offres jamais vues à l'entraînement
+
+Dans 8,1 % des sessions de validation (259 sessions), la bonne offre n'apparaît nulle part à
+l'entraînement. Aucune transition, aucun vote : la co-visitation ne peut pas la trouver.
+
+| Modèle | Offres déjà vues | Offres jamais vues |
+|---|---:|---:|
+| Co-visitation | 0,0851 | 0,0000 |
+| Combinaison à poids fixes | 0,0967 | 0,0885 |
+| **Classement appris** | **0,0972** | **0,1689** |
+
+Sur ces offres, le classement appris fait presque deux fois mieux que les poids fixes. Il a
+appris à s'appuyer sur l'écart de numéro quand la co-visitation ne dit rien : une offre
+nouvelle porte souvent un numéro proche de la dernière offre ouverte, puisque les offres sont
+numérotées à la suite. Ces chiffres ne reposent que sur 259 sessions : ils sont à lire avec
+prudence.
 
 ## Du notebook à un service
 
@@ -321,7 +424,7 @@ Un modèle qui ne tourne que dans un notebook ne sert qu'à son auteur. J'ai vou
 cran plus loin et le rendre utilisable par une autre application.
 
 **Une API.** C'est une porte d'entrée pour d'autres programmes. On lui envoie une session,
-elle répond avec les 10 offres et l'action. Je l'ai écrite avec FastAPI.
+elle répond avec les 10 offres du classement appris et l'action. Je l'ai écrite avec FastAPI.
 
 ```
 POST /recommend
@@ -334,8 +437,13 @@ Si la demande est invalide (une offre inconnue, deux listes de tailles différen
 répond par une erreur claire au lieu de planter. Chaque recommandation est notée dans un
 journal, au format JSON.
 
+**Le temps de réponse.** Sur 500 sessions de validation, le modèle répond en 15,8 ms en
+moyenne, et en moins de 17,0 ms pour 95 % d'entre elles. C'est mesuré sur ma machine, sans
+le réseau.
+
 **Un conteneur Docker.** C'est une boîte qui contient le code et toutes ses bibliothèques, aux
-bonnes versions. Elle tourne de la même façon sur n'importe quelle machine. Le modèle entraîné
+bonnes versions. Elle tourne de la même façon sur n'importe quelle machine. LightGBM a besoin
+d'une bibliothèque système (`libgomp1`), que j'installe dans l'image. Le modèle entraîné
 n'est pas dans la boîte : il est branché au lancement, en lecture seule.
 
 **Des tests automatiques.** Ce sont de petits programmes qui vérifient que le code fait ce
@@ -356,22 +464,42 @@ consultées n'apparaissent jamais dans l'entraînement.
 **Le suivi des expériences.** Chaque évaluation est enregistrée avec MLflow, avec ses réglages
 et ses scores. Ça permet de comparer deux versions du modèle sans se fier à sa mémoire.
 
+## Et en ligne ?
+
+Toutes ces mesures sont faites hors ligne, sur des navigations passées. Elles ont une
+limite : les candidats n'ont pu ouvrir que les offres que le site leur montrait. Une offre que
+mon modèle recommande, mais que le site n'affichait pas, ne peut jamais apparaître comme
+bonne réponse. C'est le biais d'exposition : le score hors ligne peut sous-estimer ou
+surestimer un modèle qui recommande autre chose que le site.
+
+Pour savoir si le modèle fait vraiment mieux, il faudrait un test A/B. Je couperais les
+visiteurs au hasard en deux groupes : l'un voit les recommandations actuelles du site,
+l'autre celles de mon modèle. Après deux à quatre semaines, je comparerais d'abord le taux de
+clic sur les offres recommandées, puis ce qui compte vraiment pour un jobboard : le taux de
+candidatures. Je surveillerais aussi le temps de réponse, pour que la page ne ralentisse pas.
+
 ## Le notebook
 
 Toute la démarche est détaillée dans
 [`notebooks/hrflow_analyse.ipynb`](notebooks/hrflow_analyse.ipynb), avec le code et les
 résultats de chaque étape. Il se lit directement sur GitHub, sans rien installer.
 
+La validation croisée, les offres jamais vues et le temps de réponse sont calculés par
+`evaluer.py`, qui écrit tout dans `results/validation.json`. Il tourne en environ 16 minutes,
+à cause des 5 modèles de la validation croisée.
+
 ## Limites
 
-- Les candidates ne contiennent la bonne offre que dans 28,7 % des sessions. C'est la
-  première piste d'amélioration, avant le classement.
-- Les poids 1 / 0,5 / 0,5 viennent d'une recherche faite plus tôt dans le projet. Je ne les
-  ai pas réajustés pour cette version.
-- Le modèle de Markov ne regarde que la dernière offre. Un modèle de séquence pourrait
-  utiliser toute la session.
-- Je n'ai qu'un seul découpage de validation. En répéter plusieurs donnerait des scores plus
-  stables.
-- L'API n'est pas déployée. Je l'ai testée sur ma machine, sans vrai trafic.
+- Les candidates ne contiennent la bonne offre que dans 50,1 % des sessions. Une nouvelle
+  source, par exemple des vecteurs d'offres appris sur les sessions, pourrait en ajouter.
+- Les compteurs utilisés par le modèle sont calculés sur 70 % de l'entraînement quand il
+  apprend, et sur tout l'entraînement quand il recommande. Les valeurs brutes (votes,
+  transitions, clics) sont donc environ 1,4 fois plus grandes au moment de recommander.
+- Les réglages du LightGBM n'ont pas été optimisés. Les poids fixes (1 / 0,5 / 0,5 / 0,5) ont
+  été choisis en regardant la validation : la comparaison est donc plutôt favorable aux poids
+  fixes.
+- Les résultats sur les offres jamais vues ne reposent que sur 259 sessions.
+- Le temps de réponse est mesuré sur ma machine, sans le réseau. L'API n'est pas déployée : je
+  l'ai testée en local et dans Docker, sans vrai trafic.
 - Les données appartiennent à HrFlow.ai et au Challenge Data ENS : elles ne sont pas incluses
   dans ce dépôt.
