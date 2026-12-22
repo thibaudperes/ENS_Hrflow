@@ -277,6 +277,12 @@ La 388 passe en tête grâce à Markov. La 411 la suit de près : Markov la note
 
 MRR@10 : 0,0889. La combinaison fait mieux que chacun des trois modèles seul.
 
+J'ai aussi mesuré ce que la combinaison peut faire au mieux. Une offre absente des
+candidates ne peut pas finir dans les 10. Or la bonne offre ne figure parmi les candidates
+(111 en moyenne) que dans 28,7 % des sessions. Le classement en garde un peu moins de 60 %
+dans le top 10, soit 16,9 % des sessions. La marge principale est donc dans le choix des
+candidates, avant le classement.
+
 ### 8. La prochaine action
 
 Il reste à prédire si le candidat va lire l'offre ou postuler. Une règle très simple suffit :
@@ -358,6 +364,8 @@ résultats de chaque étape. Il se lit directement sur GitHub, sans rien install
 
 ## Limites
 
+- Les candidates ne contiennent la bonne offre que dans 28,7 % des sessions. C'est la
+  première piste d'amélioration, avant le classement.
 - Les poids 1 / 0,5 / 0,5 viennent d'une recherche faite plus tôt dans le projet. Je ne les
   ai pas réajustés pour cette version.
 - Le modèle de Markov ne regarde que la dernière offre. Un modèle de séquence pourrait

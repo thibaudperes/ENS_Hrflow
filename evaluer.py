@@ -26,6 +26,7 @@ from hrflow.modele import (
     popularite,
     recos_hybride,
     recos_texte,
+    recall_candidats,
     score_final,
     vectoriser,
     voisins,
@@ -77,6 +78,8 @@ mrr = {nom: mrr_at_10(r, cibles) for nom, r in recos.items()}
 hit = {nom: hit_at_10(r, cibles) for nom, r in recos.items()}
 acc = accuracy(derniere_action(x_val), y_val["action"])
 score = score_final(mrr["hybride"], acc)
+recall_cands, n_cands = recall_candidats(list(x_val["job_ids"]), cibles, transitions, ecart,
+                                         M, ids_offres, id_vers_ligne)
 
 # 5. Markov avec un découpage au hasard, pour comparer
 x_tr_hasard, x_val_hasard, y_tr_hasard, y_val_hasard = train_test_split(
@@ -93,6 +96,8 @@ validation = {
     "n_validation": len(x_val),
     "mrr_at_10": {nom: round(v, 4) for nom, v in mrr.items()},
     "hit_at_10": {nom: round(v, 4) for nom, v in hit.items()},
+    "recall_candidats": round(recall_cands, 4),
+    "n_candidats_moyen": round(n_cands, 1),
     "accuracy_derniere_action": round(acc, 4),
     "score_final": round(score, 4),
     "poids_hybride": {"markov": 1, "voisins": 0.5, "texte": 0.5},
@@ -124,7 +129,8 @@ with mlflow.start_run(run_name="evaluer"):
                        "poids_texte": 0.5})
     mlflow.log_metrics({f"mrr_{nom}": v for nom, v in mrr.items()})
     mlflow.log_metrics({f"hit_{nom}": v for nom, v in hit.items()})
-    mlflow.log_metrics({"accuracy": acc, "score_final": score, "mrr_markov_hasard": markov_hasard})
+    mlflow.log_metrics({"accuracy": acc, "score_final": score, "mrr_markov_hasard": markov_hasard,
+                        "recall_candidats": recall_cands})
 
 # 8. La figure du README : le MRR@10 de chaque modèle
 noms = {"popularite": "Offres populaires", "texte": "TF-IDF", "voisins": "Écarts de numéros",

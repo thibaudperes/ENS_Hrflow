@@ -16,3 +16,7 @@ notebooks/*.csv
 # MLflow (suivi local)
 mlflow.db
 mlruns/
+
+# outils locaux
+.claude/
+CLAUDE.md

@@ -188,6 +188,18 @@ def recos_hybride(session, transitions, ecart, freq_ecart, M, ids_offres, id_ver
     return [cands[i] for i in ordre]
 
 
+def recall_candidats(sessions, cibles, transitions, ecart, M, ids_offres, id_vers_ligne):
+    """Part des sessions dont la cible est parmi les candidates, avant le classement."""
+    score = 0
+    tailles = []  ## le nombre de candidates de chaque session
+    for k in range(len(sessions)):
+        cands = candidats_hybride(sessions[k], transitions, ecart, M, ids_offres, id_vers_ligne)
+        tailles.append(len(cands))
+        if cibles[k] in cands:
+            score = score + 1
+    return score/len(sessions), np.mean(tailles)
+
+
 def accuracy(pred, vrai):
     """Part des actions bien devinées."""
     ## on compare les prédictions (view ou apply) avec les vraies actions, élément par élément

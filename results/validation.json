@@ -16,6 +16,8 @@
     "markov": 0.1526,
     "hybride": 0.1694
   },
+  "recall_candidats": 0.2871,
+  "n_candidats_moyen": 111.0,
   "accuracy_derniere_action": 0.8574,
   "score_final": 0.3194,
   "poids_hybride": {
