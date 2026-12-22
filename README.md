@@ -318,14 +318,14 @@ L'étiquette vaut 1 pour la vraie offre suivante, 0 pour les autres candidates.
 Il y a un piège. Une moyenne calculée sur l'entraînement ne pose pas de problème : elle
 n'utilise que les variables X, jamais la réponse y. Markov, la co-visitation et les écarts de
 numéros, eux, comptent des paires qui contiennent la cible, c'est-à-dire y. Si je les compte
-sur les sessions où le modèle apprend, la bonne réponse a toujours au moins une transition :
-c'est une fuite de données.
+sur les sessions où le modèle apprend, la bonne réponse a toujours au moins un compte : c'est
+une fuite de données.
 
 Je sépare donc l'entraînement en deux, par chaîne : les compteurs sont calculés sur 70 % des
-chaînes, et le modèle apprend sur les 30 % restants. La bonne réponse n'a alors une
-transition que dans une partie des cas, comme en vrai. Pour la validation et la soumission,
-les sessions ne sont pas dans l'entraînement : je peux compter sur tout l'entraînement sans
-risque, et les compteurs sont plus complets.
+chaînes, et le modèle apprend sur les 30 % restants. La bonne réponse n'a alors un compte
+que dans une partie des cas, comme en vrai. Pour la validation et la soumission, les sessions
+ne sont pas dans l'entraînement : je peux compter sur tout l'entraînement sans risque, et les
+compteurs sont plus complets.
 
 Il reste à choisir les réglages du modèle : nombre d'arbres, pas, taille des feuilles. J'en
 ai essayé 18 et j'ai gardé celui qui donne le meilleur MRR@10 en validation : 176 arbres, un
