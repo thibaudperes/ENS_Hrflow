@@ -316,10 +316,10 @@ Pour chaque candidate, il reçoit 10 variables :
 L'étiquette vaut 1 pour la vraie offre suivante, 0 pour les autres candidates.
 
 Il y a un piège. Une moyenne calculée sur l'entraînement ne pose pas de problème : elle
-n'utilise que les variables X, jamais la réponse y. Markov et la co-visitation, eux, comptent
-des paires qui contiennent la cible, c'est-à-dire y. Si je les compte sur les sessions où le
-modèle apprend, la bonne réponse a toujours au moins une transition : c'est une fuite de
-données.
+n'utilise que les variables X, jamais la réponse y. Markov, la co-visitation et les écarts de
+numéros, eux, comptent des paires qui contiennent la cible, c'est-à-dire y. Si je les compte
+sur les sessions où le modèle apprend, la bonne réponse a toujours au moins une transition :
+c'est une fuite de données.
 
 Je sépare donc l'entraînement en deux, par chaîne : les compteurs sont calculés sur 70 % des
 chaînes, et le modèle apprend sur les 30 % restants. La bonne réponse n'a alors une
