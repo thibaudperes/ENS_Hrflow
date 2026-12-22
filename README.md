@@ -292,10 +292,11 @@ elle est parmi les candidates, ce classement n'en garde donc qu'environ 41 %.
 
 Le problème des poids fixes, c'est qu'ils sont les mêmes pour toutes les sessions. Quand la
 dernière offre n'a jamais été vue à l'entraînement, Markov n'a rien à dire, et son poids de 1
-ne sert à rien. J'ai aussi essayé de prendre plus de candidates, jusqu'à 200 par modèle au
-lieu de 50 : la bonne offre est plus souvent parmi elles, mais le top 10 ne change pas d'une
-seule offre. Les nouvelles candidates sont moins bien notées que les anciennes par tous les
-modèles à la fois : une somme pondérée ne peut jamais les faire remonter.
+ne sert à rien. Avec les trois premières sources, j'ai aussi essayé de prendre plus de
+candidates, jusqu'à 200 par modèle au lieu de 50 : la bonne offre est plus souvent parmi
+elles, mais le MRR@10 et le hit@10 restent exactement les mêmes. Les nouvelles candidates
+sont moins bien notées que les anciennes par tous les modèles à la fois : en pratique, une
+somme pondérée ne les fait pas remonter.
 
 **Deuxième version : un modèle qui apprend à classer.** Je remplace la somme par un LightGBM
 avec l'objectif lambdarank : c'est la méthode LambdaMART. Il ne cherche pas à dire si chaque
@@ -346,9 +347,9 @@ Les variables qui comptent le plus pour le modèle (part du gain) :
 | `markov_brut` | 1,1 % |
 | `sens_ecart` | 0,9 % |
 
-La co-visitation arrive largement en tête. Markov ne pèse presque plus rien : la
-co-visitation compte aussi la paire « dernière offre → cible », elle contient déjà son
-information.
+La co-visitation arrive largement en tête. Markov ne pèse presque plus rien, sans doute parce
+que la co-visitation compte aussi la paire « dernière offre → cible » : elle contient déjà
+l'essentiel de son information.
 
 ### 10. La prochaine action
 
@@ -403,7 +404,7 @@ Le classement appris gagne sur les 5 découpages : +0,0108 de MRR@10 en moyenne 
 
 ### Les offres jamais vues à l'entraînement
 
-Dans 8,1 % des sessions de validation (259 sessions), la bonne offre n'apparaît nulle part à
+Dans 8,0 % des sessions de validation (259 sessions), la bonne offre n'apparaît nulle part à
 l'entraînement. Aucune transition, aucun vote : la co-visitation ne peut pas la trouver.
 
 | Modèle | Offres déjà vues | Offres jamais vues |
@@ -412,11 +413,10 @@ l'entraînement. Aucune transition, aucun vote : la co-visitation ne peut pas la
 | Combinaison à poids fixes | 0,0967 | 0,0885 |
 | **Classement appris** | **0,0972** | **0,1689** |
 
-Sur ces offres, le classement appris fait presque deux fois mieux que les poids fixes. Il a
-appris à s'appuyer sur l'écart de numéro quand la co-visitation ne dit rien : une offre
-nouvelle porte souvent un numéro proche de la dernière offre ouverte, puisque les offres sont
-numérotées à la suite. Ces chiffres ne reposent que sur 259 sessions : ils sont à lire avec
-prudence.
+Sur ces offres, le classement appris fait presque deux fois mieux que les poids fixes. Mon
+hypothèse : il s'appuie sur l'écart de numéro quand la co-visitation ne dit rien, car une offre
+nouvelle porte sans doute un numéro proche de la dernière offre ouverte. Je ne l'ai pas vérifié
+en détail. Ces chiffres ne reposent que sur 259 sessions : ils sont à lire avec prudence.
 
 ## Du notebook à un service
 
@@ -495,9 +495,9 @@ La validation croisée, les offres jamais vues et le temps de réponse sont calc
 - Les compteurs utilisés par le modèle sont calculés sur 70 % de l'entraînement quand il
   apprend, et sur tout l'entraînement quand il recommande. Les valeurs brutes (votes,
   transitions, clics) sont donc environ 1,4 fois plus grandes au moment de recommander.
-- Les réglages du LightGBM n'ont pas été optimisés. Les poids fixes (1 / 0,5 / 0,5 / 0,5) ont
-  été choisis en regardant la validation : la comparaison est donc plutôt favorable aux poids
-  fixes.
+- Les réglages du LightGBM n'ont pas été optimisés. Les poids 1 / 0,5 / 0,5 viennent d'une
+  recherche faite plus tôt dans le projet, et le poids 0,5 de la co-visitation a été choisi en
+  regardant la validation : la comparaison est donc plutôt favorable aux poids fixes.
 - Les résultats sur les offres jamais vues ne reposent que sur 259 sessions.
 - Le temps de réponse est mesuré sur ma machine, sans le réseau. L'API n'est pas déployée : je
   l'ai testée en local et dans Docker, sans vrai trafic.
